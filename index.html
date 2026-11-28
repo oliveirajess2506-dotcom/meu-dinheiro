@@ -1,0 +1,2771 @@
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#C4687F" />
+  <title>Meu Dinheiro — Gerenciador Financeiro Pessoal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+          colors: {
+            roseDust: {
+              50: '#FDF8FA',
+              100: '#FBECEF',
+              200: '#F5D6DF',
+              300: '#E8B2C1',
+              400: '#D6899D',
+              500: '#C4687F',
+              600: '#AE546B',
+              700: '#8F3F54',
+              900: '#2E1D23'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #FDF8FA; color: #2E1D23; -webkit-tap-highlight-color: transparent; }
+    .card-soft { background: #FFFFFF; border: 1px solid #F3E1E7; box-shadow: 0 4px 20px -4px rgba(196, 104, 127, 0.08); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-10">
+
+  <!-- Cabeçalho Superior -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-roseDust-200/70">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-roseDust-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-roseDust-900 leading-tight">Meu Dinheiro</h1>
+          <p class="text-[11px] text-roseDust-700/70 hidden sm:block">Controle financeiro pessoal & assistente inteligente</p>
+        </div>
+      </div>
+
+      <!-- Seletor de Mês -->
+      <div class="flex items-center gap-1 bg-roseDust-100 px-2 py-1.5 rounded-xl border border-roseDust-200">
+        <button onclick="changeMonth(-1)" class="p-1 text-roseDust-700 hover:bg-white rounded-lg transition" aria-label="Mês anterior">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <span id="currentMonthLabel" class="text-xs font-semibold text-roseDust-900 min-w-[105px] text-center capitalize"></span>
+        <button onclick="changeMonth(1)" class="p-1 text-roseDust-700 hover:bg-white rounded-lg transition" aria-label="Próximo mês">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Navegação Horizontal (Mobile e Desktop) -->
+    <nav class="max-w-6xl mx-auto px-4 pb-2.5 flex gap-1.5 overflow-x-auto no-scrollbar">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Visão Geral</button>
+      <button onclick="switchTab('lancamentos')" data-tab="lancamentos" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Receitas & Despesas</button>
+      <button onclick="switchTab('calendario')" data-tab="calendario" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Calendário</button>
+      <button onclick="switchTab('parcelas')" data-tab="parcelas" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Parcelas & Fixas</button>
+      <button onclick="switchTab('cartoes')" data-tab="cartoes" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Cartões & Nubank</button>
+      <button onclick="switchTab('assistente')" data-tab="assistente" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Assistente IA</button>
+      <button onclick="switchTab('relatorios')" data-tab="relatorios" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Relatórios</button>
+      <button onclick="switchTab('planejamento')" data-tab="planejamento" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Metas & Orçamento</button>
+      <button onclick="switchTab('ajustes')" data-tab="ajustes" class="nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition">Ajustes & Backup</button>
+    </nav>
+  </header>
+
+  <!-- Banner de Dados de Demonstração -->
+  <div id="demoBanner" class="hidden max-w-6xl mx-auto px-4 pt-3">
+    <div class="bg-roseDust-100 border border-roseDust-300 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 text-roseDust-900">
+        <i data-lucide="sparkles" class="w-4 h-4 text-roseDust-500 shrink-0"></i>
+        <span>Modo demonstração ativo com <strong>dados fictícios</strong> para você testar as telas e gráficos.</span>
+      </div>
+      <button onclick="confirmClearDemoData()" class="px-3 py-1.5 bg-roseDust-500 hover:bg-roseDust-600 text-white font-semibold rounded-xl transition">
+        Apagar dados fictícios e começar do zero
+      </button>
+    </div>
+  </div>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-6xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- ===================================================================== -->
+    <!-- ABA 1: DASHBOARD PRINCIPAL                                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-dashboard" class="tab-content space-y-5">
+      <!-- Cards de Separação Rigorosa de Saldos -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div class="card-soft rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-roseDust-700/80 mb-1">
+            <span>Saldo Bancário Atual</span>
+            <i data-lucide="landmark" class="w-4 h-4 text-roseDust-500"></i>
+          </div>
+          <p id="dashBankBalance" class="text-2xl font-bold text-roseDust-900">R$ 0,00</p>
+          <p class="text-[11px] text-roseDust-700/70 mt-1">Dinheiro real confirmado menos saídas pagas</p>
+        </div>
+
+        <div class="card-soft rounded-2xl p-4 border-roseDust-300 bg-gradient-to-br from-white to-roseDust-100/70">
+          <div class="flex items-center justify-between text-xs text-roseDust-700 mb-1">
+            <span class="font-semibold">Dinheiro Realmente Disponível</span>
+            <i data-lucide="shield-check" class="w-4 h-4 text-roseDust-500"></i>
+          </div>
+          <p id="dashProjectedBalance" class="text-2xl font-bold text-roseDust-600">R$ 0,00</p>
+          <p class="text-[11px] text-roseDust-700/80 mt-1">Saldo projetado após pagar contas e faturas do mês</p>
+        </div>
+
+        <div class="card-soft rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-roseDust-700/80 mb-1">
+            <span>Limite de Crédito Disponível</span>
+            <i data-lucide="credit-card" class="w-4 h-4 text-roseDust-500"></i>
+          </div>
+          <p id="dashCreditLimit" class="text-2xl font-bold text-roseDust-900">R$ 0,00</p>
+          <p class="text-[11px] text-roseDust-700/70 mt-1">Separado do saldo bancário (limite ≠ dinheiro)</p>
+        </div>
+      </div>
+
+      <!-- Indicadores do Mês -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="card-soft rounded-2xl p-3.5">
+          <span class="text-[11px] text-roseDust-700/75 block">Receitas do Mês</span>
+          <strong id="dashMonthIncome" class="text-base font-bold text-emerald-700">R$ 0,00</strong>
+          <span id="dashMonthIncomeSub" class="text-[10px] text-roseDust-700/65 block mt-0.5">Recebidas + Previstas</span>
+        </div>
+        <div class="card-soft rounded-2xl p-3.5">
+          <span class="text-[11px] text-roseDust-700/75 block">Despesas do Mês</span>
+          <strong id="dashMonthExpense" class="text-base font-bold text-rose-700">R$ 0,00</strong>
+          <span class="text-[10px] text-roseDust-700/65 block mt-0.5">Diretas + Faturas</span>
+        </div>
+        <div class="card-soft rounded-2xl p-3.5">
+          <span class="text-[11px] text-roseDust-700/75 block">Contas Pendentes</span>
+          <strong id="dashPendingTotal" class="text-base font-bold text-amber-700">R$ 0,00</strong>
+          <span id="dashPendingCount" class="text-[10px] text-roseDust-700/65 block mt-0.5">0 compromissos</span>
+        </div>
+        <div class="card-soft rounded-2xl p-3.5">
+          <span class="text-[11px] text-roseDust-700/75 block">Contas Pagas</span>
+          <strong id="dashPaidTotal" class="text-base font-bold text-roseDust-900">R$ 0,00</strong>
+          <span id="dashPaidCount" class="text-[10px] text-roseDust-700/65 block mt-0.5">0 quitados</span>
+        </div>
+      </div>
+
+      <!-- Alertas de Orçamento & Diagnóstico Rápido -->
+      <div id="dashAlertsBox" class="hidden space-y-2"></div>
+
+      <!-- Listas Rápidas -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card-soft rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-roseDust-900 flex items-center gap-1.5">
+              <i data-lucide="calendar-clock" class="w-4 h-4 text-roseDust-500"></i> Próximos Vencimentos
+            </h2>
+            <button onclick="switchTab('calendario')" class="text-xs text-roseDust-500 font-semibold hover:underline">Ver calendário</button>
+          </div>
+          <div id="dashUpcomingBills" class="space-y-2 text-xs"></div>
+        </div>
+
+        <div class="card-soft rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-roseDust-900 flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i> Próximas Receitas
+            </h2>
+            <button onclick="openModal('income')" class="text-xs text-roseDust-500 font-semibold hover:underline">+ Nova receita</button>
+          </div>
+          <div id="dashUpcomingIncomes" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Faturas e Parcelamentos -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card-soft rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-roseDust-900 flex items-center gap-1.5">
+              <i data-lucide="credit-card" class="w-4 h-4 text-roseDust-500"></i> Faturas de Cartões
+            </h2>
+            <button onclick="switchTab('cartoes')" class="text-xs text-roseDust-500 font-semibold hover:underline">Detalhes</button>
+          </div>
+          <div id="dashCardInvoices" class="space-y-2.5 text-xs"></div>
+        </div>
+
+        <div class="card-soft rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-roseDust-900 flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-4 h-4 text-roseDust-500"></i> Parcelamentos em Andamento
+            </h2>
+            <button onclick="switchTab('parcelas')" class="text-xs text-roseDust-500 font-semibold hover:underline">Gerenciar</button>
+          </div>
+          <div id="dashActiveInstallments" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 2: RECEITAS E DESPESAS                                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-lancamentos" class="tab-content hidden space-y-4">
+      <div class="card-soft rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-roseDust-900">Extrato de Movimentações do Mês</h2>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openModal('income')" class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100 transition">+ Receita</button>
+            <button onclick="openModal('expense')" class="px-3 py-1.5 rounded-xl bg-roseDust-500 text-white text-xs font-semibold hover:bg-roseDust-600 transition">+ Despesa Rápida</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input type="text" id="filterSearch" oninput="renderTransactions()" placeholder="Buscar (ex: Uber, Riachuelo...)" class="px-3 py-2 rounded-xl border border-roseDust-200 text-xs focus:outline-none focus:border-roseDust-500" />
+          <select id="filterType" onchange="renderTransactions()" class="px-3 py-2 rounded-xl border border-roseDust-200 text-xs bg-white">
+            <option value="all">Todos os tipos</option>
+            <option value="income">Apenas Receitas</option>
+            <option value="expense">Apenas Despesas</option>
+          </select>
+          <select id="filterCategory" onchange="renderTransactions()" class="px-3 py-2 rounded-xl border border-roseDust-200 text-xs bg-white">
+            <option value="all">Todas as categorias</option>
+          </select>
+          <select id="filterStatus" onchange="renderTransactions()" class="px-3 py-2 rounded-xl border border-roseDust-200 text-xs bg-white">
+            <option value="all">Todos os status</option>
+            <option value="pending">Pendentes / Previstas</option>
+            <option value="paid">Pagas / Recebidas</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="transactionsList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 3: CALENDÁRIO FINANCEIRO POR PERÍODO                              -->
+    <!-- ===================================================================== -->
+    <section id="tab-calendario" class="tab-content hidden space-y-4">
+      <div class="card-soft rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-roseDust-900">Calendário Financeiro & Projeção por Período</h2>
+            <p class="text-[11px] text-roseDust-700/75">Selecione um intervalo para calcular quanto precisa reservar e acompanhar o saldo dia a dia</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="setCalendarPreset('1-15')" class="px-2.5 py-1 rounded-lg bg-roseDust-100 text-roseDust-900 text-[11px] font-semibold hover:bg-roseDust-200">Dia 1 a 15</button>
+            <button onclick="setCalendarPreset('16-end')" class="px-2.5 py-1 rounded-lg bg-roseDust-100 text-roseDust-900 text-[11px] font-semibold hover:bg-roseDust-200">Dia 16 ao fim</button>
+            <button onclick="setCalendarPreset('month')" class="px-2.5 py-1 rounded-lg bg-roseDust-100 text-roseDust-900 text-[11px] font-semibold hover:bg-roseDust-200">Mês inteiro</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-end">
+          <div>
+            <label class="text-[11px] font-semibold text-roseDust-700 block mb-1">Data Inicial</label>
+            <input type="date" id="calStartDate" onchange="renderCalendar()" class="w-full px-3 py-2 rounded-xl border border-roseDust-200 text-xs" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-roseDust-700 block mb-1">Data Final</label>
+            <input type="date" id="calEndDate" onchange="renderCalendar()" class="w-full px-3 py-2 rounded-xl border border-roseDust-200 text-xs" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <select id="calStatusFilter" onchange="renderCalendar()" class="w-full px-3 py-2 rounded-xl border border-roseDust-200 text-xs bg-white">
+              <option value="all">Todas as movimentações</option>
+              <option value="pending">Apenas pendentes / previstas</option>
+              <option value="paid">Apenas pagas / recebidas</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Resumo do Período Selecionado -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-200">
+            <span class="text-[10px] text-roseDust-700 block">Total a Reservar (Pendente)</span>
+            <strong id="calReserveTotal" class="text-sm font-bold text-rose-700">R$ 0,00</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <span class="text-[10px] text-emerald-800 block">Receitas no Período</span>
+            <strong id="calIncomeTotal" class="text-sm font-bold text-emerald-700">R$ 0,00</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-200">
+            <span class="text-[10px] text-roseDust-700 block">Já Pago no Período</span>
+            <strong id="calPaidTotal" class="text-sm font-bold text-roseDust-900">R$ 0,00</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-roseDust-100 border border-roseDust-300">
+            <span class="text-[10px] text-roseDust-800 block">Saldo Projetado ao Final</span>
+            <strong id="calEndBalance" class="text-sm font-bold text-roseDust-900">R$ 0,00</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Linha do Tempo Cronológica com Projeção de Saldo -->
+      <div class="card-soft rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-xs font-bold text-roseDust-900">Linha do Tempo do Período (com projeção de saldo após cada movimento)</h3>
+        <div id="calendarTimeline" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 4: PARCELAMENTOS (INCLUINDO RIACHUELO) E CONTAS RECORRENTES        -->
+    <!-- ===================================================================== -->
+    <section id="tab-parcelas" class="tab-content hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card-soft rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-roseDust-900">Compras Parceladas & Riachuelo</h2>
+              <p class="text-[11px] text-roseDust-700/75">Controle individual de cada parcela paga e restante</p>
+            </div>
+            <button onclick="openModal('installment')" class="px-3 py-1.5 rounded-xl bg-roseDust-500 text-white text-xs font-semibold hover:bg-roseDust-600 shrink-0">+ Parcelamento</button>
+          </div>
+          <div id="installmentPlansList" class="space-y-3"></div>
+        </div>
+
+        <div class="card-soft rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-roseDust-900">Despesas Mensais Recorrentes</h2>
+              <p class="text-[11px] text-roseDust-700/75">Contas fixas geradas automaticamente sem duplicidade</p>
+            </div>
+            <button onclick="openModal('recurring')" class="px-3 py-1.5 rounded-xl bg-roseDust-500 text-white text-xs font-semibold hover:bg-roseDust-600 shrink-0">+ Conta Fixa</button>
+          </div>
+          <div id="recurringRulesList" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 5: CARTÕES DE CRÉDITO & ORIENTAÇÃO NUBANK                         -->
+    <!-- ===================================================================== -->
+    <section id="tab-cartoes" class="tab-content hidden space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-roseDust-900">Meus Cartões de Crédito</h2>
+          <p class="text-[11px] text-roseDust-700/75">Faturas abertas, fechadas e limite disponível real</p>
+        </div>
+        <button onclick="openModal('card')" class="px-3 py-1.5 rounded-xl bg-roseDust-500 text-white text-xs font-semibold hover:bg-roseDust-600">+ Novo Cartão</button>
+      </div>
+
+      <div id="cardsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <!-- Central de Orientação & Simulador Nubank -->
+      <div class="card-soft rounded-2xl p-4 sm:p-5 space-y-4 border-purple-200/80">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-purple-700 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-roseDust-900">Nubank — Simulador Transparente & Condições de Crédito</h3>
+            <p class="text-[11px] text-roseDust-700/80">Compare pagamento integral, mínimo/rotativo e parcelamento usando as taxas reais do seu aplicativo Nubank</p>
+          </div>
+        </div>
+
+        <!-- Guia Educativo Objetivo -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <strong class="text-emerald-800 block mb-1">1. Pagamento Integral</strong>
+            <p class="text-[11px] text-emerald-950/80">Quita 100% da fatura até o vencimento. <strong>Zero juros, zero multa e zero IOF.</strong> É sempre a opção mais econômica.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+            <strong class="text-amber-900 block mb-1">2. Mínimo & Rotativo</strong>
+            <p class="text-[11px] text-amber-950/80">Pagar entre o mínimo e o total joga a diferença no <strong>crédito rotativo</strong> por até 30 dias (regra do Banco Central), cobrando juros rotativos + IOF (0,38% fixo + 0,0082%/dia).</p>
+          </div>
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-200">
+            <strong class="text-roseDust-900 block mb-1">3. Parcelamento de Fatura</strong>
+            <p class="text-[11px] text-roseDust-900/80">Divide o saldo em parcelas fixas com juros menores que o rotativo, mas incide <strong>juros mensais + IOF</strong> e compromete o limite do cartão até a quitação.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50/80 border border-rose-200">
+            <strong class="text-rose-900 block mb-1">4. Atraso & CET</strong>
+            <p class="text-[11px] text-rose-950/80">Pagar abaixo do mínimo gera atraso: <strong>multa de 2% + juros de mora de 1% a.m.</strong> + rotativo + IOF. Sempre olhe o <strong>CET (Custo Efetivo Total)</strong> no app antes de confirmar.</p>
+          </div>
+        </div>
+
+        <!-- Simulador Interativo Sem Inventar Taxas -->
+        <div class="p-4 rounded-2xl bg-roseDust-50 border border-roseDust-200 space-y-3">
+          <h4 class="text-xs font-bold text-roseDust-900">Simulador Comparativo de Fatura Nubank</h4>
+          <p class="text-[11px] text-roseDust-700/85">Informe abaixo os valores e a taxa exibida na tela de parcelamento do seu app Nubank (não inventamos taxas):</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+            <div>
+              <label class="font-semibold block mb-1">Valor da Fatura (R$)</label>
+              <input type="number" step="0.01" id="nbInvoiceVal" oninput="simulateNubank()" placeholder="Ex: 1000,00" class="w-full px-3 py-2 rounded-xl border border-roseDust-200 bg-white" />
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Entrada / Pagto. Inicial (R$)</label>
+              <input type="number" step="0.01" id="nbDownPayment" oninput="simulateNubank()" placeholder="Ex: 200,00" class="w-full px-3 py-2 rounded-xl border border-roseDust-200 bg-white" />
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Parcelas do Restante</label>
+              <input type="number" min="2" max="24" id="nbInstallments" value="6" oninput="simulateNubank()" class="w-full px-3 py-2 rounded-xl border border-roseDust-200 bg-white" />
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Taxa Mensal no App (% a.m.)</label>
+              <input type="number" step="0.01" id="nbInterestRate" oninput="simulateNubank()" placeholder="Veja no app Nubank" class="w-full px-3 py-2 rounded-xl border border-roseDust-200 bg-white" />
+            </div>
+          </div>
+
+          <div id="nubankSimulationResult" class="text-xs pt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 6: ASSISTENTE FINANCEIRO INTELIGENTE                              -->
+    <!-- ===================================================================== -->
+    <section id="tab-assistente" class="tab-content hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Painel de Diagnóstico & Prioridades Automáticas -->
+        <div class="card-soft rounded-2xl p-4 space-y-3 lg:col-span-1">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-roseDust-500 text-white flex items-center justify-center">
+              <i data-lucide="bot" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-roseDust-900">Análise do Mês Atual</h2>
+              <p class="text-[11px] text-roseDust-700/75">Baseada exclusivamente nos seus registros</p>
+            </div>
+          </div>
+          <div id="assistantDiagnosticBox" class="space-y-2.5 text-xs"></div>
+        </div>
+
+        <!-- Chat Interativo com Perguntas Práticas -->
+        <div class="card-soft rounded-2xl p-4 flex flex-col justify-between lg:col-span-2 min-h-[430px]">
+          <div class="space-y-3">
+            <div>
+              <h2 class="text-sm font-bold text-roseDust-900">Pergunte ao Assistente Financeiro</h2>
+              <p class="text-[11px] text-roseDust-700/75">Toque em uma pergunta pronta ou digite a sua dúvida abaixo</p>
+            </div>
+
+            <!-- Atalhos de Perguntas -->
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="askAssistantPreset('Quanto tenho que pagar até o dia 10?')" class="px-2.5 py-1.5 rounded-xl bg-roseDust-100 hover:bg-roseDust-200 text-roseDust-900 text-[11px] font-medium text-left">Quanto tenho que pagar até o dia 10?</button>
+              <button onclick="askAssistantPreset('Quanto posso gastar até receber meu próximo salário?')" class="px-2.5 py-1.5 rounded-xl bg-roseDust-100 hover:bg-roseDust-200 text-roseDust-900 text-[11px] font-medium text-left">Quanto posso gastar até o próximo salário?</button>
+              <button onclick="askAssistantPreset('Qual é a melhor ordem para pagar minhas contas?')" class="px-2.5 py-1.5 rounded-xl bg-roseDust-100 hover:bg-roseDust-200 text-roseDust-900 text-[11px] font-medium text-left">Melhor ordem para pagar minhas contas?</button>
+              <button onclick="askAssistantPreset('Quanto estou gastando com Uber neste mês?')" class="px-2.5 py-1.5 rounded-xl bg-roseDust-100 hover:bg-roseDust-200 text-roseDust-900 text-[11px] font-medium text-left">Gastos com Uber neste mês?</button>
+              <button onclick="askAssistantPreset('Quanto ainda tenho de parcelas para dezembro?')" class="px-2.5 py-1.5 rounded-xl bg-roseDust-100 hover:bg-roseDust-200 text-roseDust-900 text-[11px] font-medium text-left">Parcelas para dezembro?</button>
+              <button onclick="askAssistantPreset('Estou gastando mais do que recebo?')" class="px-2.5 py-1.5 rounded-xl bg-roseDust-100 hover:bg-roseDust-200 text-roseDust-900 text-[11px] font-medium text-left">Estou gastando mais do que recebo?</button>
+            </div>
+
+            <!-- Histórico de Conversa -->
+            <div id="assistantChatHistory" class="space-y-2.5 max-h-[270px] overflow-y-auto p-3 rounded-2xl bg-roseDust-50 border border-roseDust-100 text-xs"></div>
+          </div>
+
+          <form onsubmit="handleAssistantSubmit(event)" class="flex gap-2 pt-3">
+            <input type="text" id="assistantInput" required placeholder="Ex: Se eu pagar a fatura agora, vai faltar dinheiro para outra conta?" class="flex-1 px-3.5 py-2.5 rounded-xl border border-roseDust-200 text-xs focus:border-roseDust-500 outline-none" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-roseDust-500 hover:bg-roseDust-600 text-white text-xs font-semibold shrink-0">Perguntar</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 7: RELATÓRIOS E GRÁFICOS                                          -->
+    <!-- ===================================================================== -->
+    <section id="tab-relatorios" class="tab-content hidden space-y-4">
+      <div class="card-soft rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-roseDust-900">Relatórios Detalhados & Gráficos</h2>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <select id="repPeriod" onchange="renderReports()" class="px-3 py-1.5 rounded-xl border border-roseDust-200 bg-white">
+              <option value="month">Mês Selecionado</option>
+              <option value="year">Ano Inteiro</option>
+            </select>
+            <select id="repCategory" onchange="renderReports()" class="px-3 py-1.5 rounded-xl border border-roseDust-200 bg-white">
+              <option value="all">Todas Categorias</option>
+            </select>
+            <select id="repPayment" onchange="renderReports()" class="px-3 py-1.5 rounded-xl border border-roseDust-200 bg-white">
+              <option value="all">Todas Formas Pgto.</option>
+              <option value="Pix">Pix</option>
+              <option value="Cartão de crédito">Cartão de crédito</option>
+              <option value="Cartão de débito">Cartão de débito</option>
+              <option value="Dinheiro">Dinheiro</option>
+              <option value="Boleto">Boleto</option>
+            </select>
+            <input type="text" id="repSearch" oninput="renderReports()" placeholder="Filtrar descrição (ex: Uber)..." class="px-3 py-1.5 rounded-xl border border-roseDust-200" />
+          </div>
+        </div>
+
+        <!-- Totais Filtrados -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-100">
+            <span class="text-[10px] text-roseDust-700 block">Total Gasto no Filtro</span>
+            <strong id="repFilteredExpense" class="text-sm font-bold text-rose-700">R$ 0,00</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-100">
+            <span class="text-[10px] text-roseDust-700 block">Qtd. de Lançamentos</span>
+            <strong id="repFilteredCount" class="text-sm font-bold text-roseDust-900">0</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-100">
+            <span class="text-[10px] text-roseDust-700 block">Total Parcelas Futuras</span>
+            <strong id="repFutureInstallments" class="text-sm font-bold text-amber-700">R$ 0,00</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-100">
+            <span class="text-[10px] text-roseDust-700 block">Total Recorrentes / Mês</span>
+            <strong id="repRecurringTotal" class="text-sm font-bold text-roseDust-900">R$ 0,00</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grade de Gráficos -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card-soft rounded-2xl p-4">
+          <h3 class="text-xs font-bold text-roseDust-900 mb-3">Gastos por Categoria</h3>
+          <div class="h-60 flex items-center justify-center">
+            <canvas id="chartCategories"></canvas>
+          </div>
+        </div>
+        <div class="card-soft rounded-2xl p-4">
+          <h3 class="text-xs font-bold text-roseDust-900 mb-3">Gastos por Forma de Pagamento</h3>
+          <div class="h-60 flex items-center justify-center">
+            <canvas id="chartPayments"></canvas>
+          </div>
+        </div>
+        <div class="card-soft rounded-2xl p-4">
+          <h3 class="text-xs font-bold text-roseDust-900 mb-3">Receitas vs. Despesas (Comparativo Anual)</h3>
+          <div class="h-60">
+            <canvas id="chartIncomeVsExpense"></canvas>
+          </div>
+        </div>
+        <div class="card-soft rounded-2xl p-4">
+          <h3 class="text-xs font-bold text-roseDust-900 mb-3">Evolução do Saldo Mensal</h3>
+          <div class="h-60">
+            <canvas id="chartBalanceEvolution"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ranking por Estabelecimento / Descrição -->
+      <div class="card-soft rounded-2xl p-4 space-y-2">
+        <h3 class="text-xs font-bold text-roseDust-900">Gastos Agrupados por Estabelecimento / Descrição</h3>
+        <div id="repMerchantsList" class="space-y-1.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 8: PLANEJAMENTO FINANCEIRO (METAS & ORÇAMENTO POR CATEGORIA)      -->
+    <!-- ===================================================================== -->
+    <section id="tab-planejamento" class="tab-content hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Metas de Economia e Reservas -->
+        <div class="card-soft rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-roseDust-900">Metas de Economia & Reservas</h2>
+              <p class="text-[11px] text-roseDust-700/75">Separe dinheiro para seus objetivos e acompanhe o progresso</p>
+            </div>
+            <button onclick="openModal('goal')" class="px-3 py-1.5 rounded-xl bg-roseDust-500 text-white text-xs font-semibold hover:bg-roseDust-600">+ Nova Meta</button>
+          </div>
+          <div id="goalsList" class="space-y-3"></div>
+        </div>
+
+        <!-- Orçamento Mensal por Categoria -->
+        <div class="card-soft rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-roseDust-900">Orçamento Mensal por Categoria</h2>
+              <p class="text-[11px] text-roseDust-700/75">Receba alertas visuais ao chegar perto do limite</p>
+            </div>
+            <button onclick="openModal('budget')" class="px-3 py-1.5 rounded-xl bg-roseDust-500 text-white text-xs font-semibold hover:bg-roseDust-600">+ Definir Limite</button>
+          </div>
+          <div id="budgetsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 9: CATEGORIAS, BACKUP E SINCRONIZAÇÃO NA NUVEM                    -->
+    <!-- ===================================================================== -->
+    <section id="tab-ajustes" class="tab-content hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Gerenciar Categorias (Criar, Editar, Excluir) -->
+        <div class="card-soft rounded-2xl p-4 space-y-3">
+          <h2 class="text-sm font-bold text-roseDust-900">Gerenciar Categorias</h2>
+          <form onsubmit="addCategory(event)" class="flex gap-2">
+            <input type="text" id="newCategoryName" required placeholder="Nome da nova categoria..." class="flex-1 px-3 py-2 rounded-xl border border-roseDust-200 text-xs" />
+            <button type="submit" class="px-3.5 py-2 bg-roseDust-500 text-white rounded-xl text-xs font-semibold">Adicionar</button>
+          </form>
+          <p class="text-[11px] text-roseDust-700/70">Toque no lápis para renomear ou no × para excluir:</p>
+          <div id="categoriesList" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Backup e Restauração -->
+        <div class="card-soft rounded-2xl p-4 space-y-3">
+          <h2 class="text-sm font-bold text-roseDust-900">Backup, Restauração & Troca de Celular</h2>
+          <p class="text-xs text-roseDust-700/80">Seus dados ficam salvos automaticamente no aparelho. Exporte um arquivo de backup para guardar no Google Drive ou restaurar em outro celular.</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportBackup()" class="px-3.5 py-2 bg-roseDust-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar Backup (.json)
+            </button>
+            <label class="px-3.5 py-2 bg-roseDust-100 text-roseDust-900 border border-roseDust-300 rounded-xl text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar Backup
+              <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+            </label>
+          </div>
+          <div class="pt-2 border-t border-roseDust-100">
+            <button onclick="confirmClearDemoData()" class="px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold">
+              Apagar todos os dados e zerar aplicativo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sincronização na Nuvem com Supabase -->
+      <div class="card-soft rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-roseDust-900">Sincronização na Nuvem (Supabase)</h2>
+            <p class="text-[11px] text-roseDust-700/75">Conecte seu projeto Supabase e faça login para sincronizar automaticamente celular e computador</p>
+          </div>
+          <span id="cloudStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-roseDust-100 text-roseDust-700">Modo Local</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input type="url" id="sbUrl" placeholder="URL do Projeto Supabase (https://...supabase.co)" class="px-3 py-2 rounded-xl border border-roseDust-200 text-xs" />
+          <input type="text" id="sbKey" placeholder="Chave Pública (anon key)" class="px-3 py-2 rounded-xl border border-roseDust-200 text-xs" />
+          <input type="email" id="sbEmail" placeholder="Seu e-mail de acesso na nuvem" class="px-3 py-2 rounded-xl border border-roseDust-200 text-xs" />
+          <input type="password" id="sbPassword" placeholder="Sua senha da nuvem" class="px-3 py-2 rounded-xl border border-roseDust-200 text-xs" />
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="saveCloudConfig()" class="px-3 py-2 bg-roseDust-100 text-roseDust-900 rounded-xl text-xs font-semibold">Salvar Credenciais</button>
+          <button onclick="cloudSignUp()" class="px-3 py-2 bg-roseDust-100 text-roseDust-900 rounded-xl text-xs font-semibold">Criar Conta Nuvem</button>
+          <button onclick="syncPushCloud()" class="px-3.5 py-2 bg-roseDust-500 text-white rounded-xl text-xs font-semibold">Enviar Dados para Nuvem</button>
+          <button onclick="syncPullCloud()" class="px-3.5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold">Baixar Dados da Nuvem</button>
+        </div>
+        <p id="cloudFeedback" class="text-[11px] text-roseDust-700/80"></p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Botão Flutuante de Cadastro Rápido -->
+  <button onclick="openModal('expense')" class="fixed right-4 bottom-20 md:bottom-6 z-40 w-14 h-14 rounded-full bg-roseDust-500 hover:bg-roseDust-600 text-white shadow-lg shadow-roseDust-500/30 flex items-center justify-center transition transform active:scale-95" aria-label="Adicionar despesa rápida">
+    <i data-lucide="plus" class="w-7 h-7"></i>
+  </button>
+
+  <!-- Navegação Inferior Mobile (Android) -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-roseDust-200 flex justify-around py-2 px-1">
+    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn-mob flex flex-col items-center gap-0.5 text-[10px] font-semibold px-2 py-1 rounded-xl">
+      <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Início</span>
+    </button>
+    <button onclick="switchTab('lancamentos')" data-tab="lancamentos" class="nav-btn-mob flex flex-col items-center gap-0.5 text-[10px] font-semibold px-2 py-1 rounded-xl">
+      <i data-lucide="arrow-left-right" class="w-4 h-4"></i><span>Extrato</span>
+    </button>
+    <button onclick="switchTab('calendario')" data-tab="calendario" class="nav-btn-mob flex flex-col items-center gap-0.5 text-[10px] font-semibold px-2 py-1 rounded-xl">
+      <i data-lucide="calendar" class="w-4 h-4"></i><span>Agenda</span>
+    </button>
+    <button onclick="switchTab('cartoes')" data-tab="cartoes" class="nav-btn-mob flex flex-col items-center gap-0.5 text-[10px] font-semibold px-2 py-1 rounded-xl">
+      <i data-lucide="credit-card" class="w-4 h-4"></i><span>Cartões</span>
+    </button>
+    <button onclick="switchTab('assistente')" data-tab="assistente" class="nav-btn-mob flex flex-col items-center gap-0.5 text-[10px] font-semibold px-2 py-1 rounded-xl">
+      <i data-lucide="bot" class="w-4 h-4"></i><span>Assistente</span>
+    </button>
+  </nav>
+
+  <!-- MODAL UNIVERSAL -->
+  <div id="universalModal" class="hidden fixed inset-0 z-50 bg-roseDust-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-xl border border-roseDust-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modalTitle" class="text-base font-bold text-roseDust-900">Novo Lançamento</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-full bg-roseDust-100 text-roseDust-700">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ESTADO GLOBAL, PERSISTÊNCIA E CATEGORIZAÇÃO INTELIGENTE
+    // =========================================================================
+    const STORAGE_KEY = 'meu_dinheiro_db_v2';
+
+    const DEFAULT_CATEGORIES = [
+      'Transporte', 'Alimentação', 'Mercado', 'Saúde', 'Beleza',
+      'Compras', 'Educação', 'Moradia', 'Lazer', 'Assinaturas', 'Outros'
+    ];
+
+    const ESSENTIAL_CATEGORIES = ['Moradia', 'Saúde', 'Alimentação', 'Mercado', 'Transporte'];
+
+    const SMART_KEYWORDS = {
+      'Transporte': ['uber', '99', 'onibus', 'ônibus', 'passagem', 'gasolina', 'combustivel', 'estacionamento', 'taxi'],
+      'Alimentação': ['ifood', 'lanche', 'almoco', 'almoço', 'jantar', 'cafe', 'café', 'pizza', 'acai', 'açaí', 'restaurante'],
+      'Mercado': ['mercado', 'supermercado', 'rena', 'padaria', 'acougue', 'hortifruti'],
+      'Saúde': ['farmacia', 'farmácia', 'remedio', 'remédio', 'consulta', 'exame', 'dentista'],
+      'Beleza': ['salao', 'salão', 'cabelo', 'unha', 'manicure', 'maquiagem', 'perfume', 'tinta'],
+      'Compras': ['riachuelo', 'roupa', 'shopee', 'shein', 'loja', 'sapato', 'bolsa', 'presente'],
+      'Assinaturas': ['netflix', 'spotify', 'prime', 'disney', 'globoplay', 'icloud', 'youtube'],
+      'Moradia': ['aluguel', 'luz', 'energia', 'agua', 'água', 'internet', 'condominio', 'gas', 'gás'],
+      'Educação': ['faculdade', 'curso', 'livro', 'mensalidade', 'papelaria'],
+      'Lazer': ['cinema', 'show', 'ingresso', 'bar', 'viagem']
+    };
+
+    let state = loadState();
+    let currentYearMonth = new Date().toISOString().slice(0, 7);
+    let activeTab = 'dashboard';
+    let chartInstances = {};
+    let assistantMessages = [
+      {
+        sender: 'bot',
+        text: 'Olá! Analiso suas receitas, despesas, vencimentos e parcelas reais cadastradas aqui. Pode me perguntar quanto precisa reservar, qual conta pagar primeiro ou quanto gastou em alguma categoria.'
+      }
+    ];
+
+    function getSeedData() {
+      const ym = new Date().toISOString().slice(0, 7);
+      return {
+        isDemo: true,
+        categories: [...DEFAULT_CATEGORIES],
+        cards: [
+          { id: 'card_nubank', name: 'Nubank', totalLimit: 2500, manualAvailableLimit: null, closingDay: 3, dueDay: 10, color: '#820AD1' }
+        ],
+        transactions: [
+          {
+            id: 'tx_1', kind: 'income', incomeType: 'Salário', description: 'Salário Mensal (Exemplo)',
+            amount: 2200, date: `${ym}-05`, effectiveDate: `${ym}-05`, category: 'Salário',
+            isRecurring: true, status: 'paid', paymentMethod: 'Pix', notes: ''
+          },
+          {
+            id: 'tx_2', kind: 'income', incomeType: 'Horas extras', description: 'Horas Extras (Exemplo)',
+            amount: 250, date: `${ym}-20`, effectiveDate: '', category: 'Rendas extras',
+            isRecurring: false, status: 'pending', paymentMethod: 'Pix', notes: 'Previsto para cair dia 20'
+          },
+          {
+            id: 'tx_3', kind: 'expense', description: 'Uber Centro (Exemplo)',
+            amount: 25, date: `${ym}-06`, category: 'Transporte',
+            status: 'paid', paymentMethod: 'Pix', cardId: '', invoiceMonth: '', notes: ''
+          },
+          {
+            id: 'tx_4', kind: 'expense', description: 'Supermercado (Exemplo)',
+            amount: 190, date: `${ym}-12`, category: 'Mercado',
+            status: 'pending', paymentMethod: 'Cartão de débito', cardId: '', invoiceMonth: '', notes: ''
+          },
+          {
+            id: 'tx_5', kind: 'expense', description: 'Streaming Música (Exemplo)',
+            amount: 21.90, date: `${ym}-02`, category: 'Assinaturas',
+            status: 'paid', paymentMethod: 'Cartão de crédito', cardId: 'card_nubank', invoiceMonth: ym, notes: ''
+          }
+        ],
+        installmentPlans: [
+          {
+            id: 'inst_1', description: 'Compra Loja Riachuelo (Exemplo)', storeOrCard: 'Riachuelo / Crediário',
+            cardId: '', totalAmount: 300, installmentsCount: 3, installmentValue: 100,
+            frequency: 'monthly', firstDate: `${ym}-15`, hasInterest: false, interestRate: 0, interestFreeCount: 3,
+            installments: [
+              { number: 1, dueDate: `${ym}-15`, amount: 100, status: 'paid', paidDate: `${ym}-15` },
+              { number: 2, dueDate: addMonthsToDate(`${ym}-15`, 1), amount: 100, status: 'pending', paidDate: '' },
+              { number: 3, dueDate: addMonthsToDate(`${ym}-15`, 2), amount: 100, status: 'pending', paidDate: '' }
+            ]
+          }
+        ],
+        recurringRules: [
+          {
+            id: 'rec_1', description: 'Internet / Celular (Exemplo)', amount: 79.90,
+            dayOfMonth: 14, startDate: `${ym}-01`, endDate: '',
+            category: 'Moradia', paymentMethod: 'Pix', cardId: ''
+          }
+        ],
+        goals: [
+          { id: 'goal_1', name: 'Reserva de Emergência (Exemplo)', targetAmount: 3000, currentAmount: 650, deadline: `${ym.slice(0, 4)}-12-31` }
+        ],
+        budgets: [
+          { category: 'Transporte', limit: 200 },
+          { category: 'Alimentação', limit: 350 }
+        ],
+        cloud: { url: '', key: '', email: '' }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('meu_dinheiro_db_v1');
+        if (!raw) {
+          const seed = getSeedData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+          return seed;
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed.goals) parsed.goals = [];
+        if (!parsed.budgets) parsed.budgets = [];
+        if (!parsed.cloud) parsed.cloud = { url: '', key: '', email: '' };
+        return parsed;
+      } catch (e) {
+        return getSeedData();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // =========================================================================
+    // 2. UTILITÁRIOS DE DATA, MOEDA E FATURA
+    // =========================================================================
+    function formatBRL(val) {
+      return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatDateBR(dateStr) {
+      if (!dateStr) return '';
+      return dateStr.split('-').reverse().join('/');
+    }
+
+    function addMonthsToDate(dateStr, monthsToAdd) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1 + monthsToAdd, 1);
+      const maxDay = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+      const safeDay = String(Math.min(d, maxDay)).padStart(2, '0');
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${safeDay}`;
+    }
+
+    function addDaysToDate(dateStr, daysToAdd) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + daysToAdd);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function getInvoiceMonthForPurchase(purchaseDateStr, card) {
+      if (!card) return purchaseDateStr.slice(0, 7);
+      const [y, m, d] = purchaseDateStr.split('-').map(Number);
+      if (d >= Number(card.closingDay)) {
+        return addMonthsToDate(`${y}-${String(m).padStart(2, '0')}-01`, 1).slice(0, 7);
+      }
+      return `${y}-${String(m).padStart(2, '0')}`;
+    }
+
+    function ensureRecurringInstancesForMonth(ym) {
+      let created = false;
+      const [year, month] = ym.split('-').map(Number);
+      const maxDay = new Date(year, month, 0).getDate();
+
+      state.recurringRules.forEach(rule => {
+        if (rule.startDate && ym < rule.startDate.slice(0, 7)) return;
+        if (rule.endDate && ym > rule.endDate.slice(0, 7)) return;
+
+        const exists = state.transactions.some(t => t.recurringRuleId === rule.id && t.date.startsWith(ym));
+        if (!exists) {
+          const day = String(Math.min(Number(rule.dayOfMonth), maxDay)).padStart(2, '0');
+          const dateStr = `${ym}-${day}`;
+          const card = rule.paymentMethod === 'Cartão de crédito' ? state.cards.find(c => c.id === rule.cardId) : null;
+          state.transactions.push({
+            id: 'tx_rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            kind: 'expense',
+            recurringRuleId: rule.id,
+            description: rule.description,
+            amount: Number(rule.amount),
+            date: dateStr,
+            category: rule.category,
+            status: rule.paymentMethod === 'Cartão de crédito' ? 'paid' : 'pending',
+            paymentMethod: rule.paymentMethod,
+            cardId: card ? card.id : '',
+            invoiceMonth: card ? getInvoiceMonthForPurchase(dateStr, card) : '',
+            notes: 'Recorrente mensal'
+          });
+          created = true;
+        }
+      });
+
+      // Receitas recorrentes
+      const recurringIncomes = state.transactions.filter(t => t.kind === 'income' && t.isRecurring && t.date < `${ym}-01`);
+      const seenRecurringIncomeNames = new Set();
+      recurringIncomes.forEach(inc => {
+        const key = `${inc.description}_${inc.incomeType}`;
+        if (seenRecurringIncomeNames.has(key)) return;
+        seenRecurringIncomeNames.add(key);
+        const alreadyInMonth = state.transactions.some(t => t.kind === 'income' && t.description === inc.description && t.date.startsWith(ym));
+        if (!alreadyInMonth) {
+          const origDay = Number(inc.date.slice(8, 10));
+          const safeDay = String(Math.min(origDay, maxDay)).padStart(2, '0');
+          state.transactions.push({
+            id: 'tx_inc_rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            kind: 'income',
+            incomeType: inc.incomeType,
+            description: inc.description,
+            amount: Number(inc.amount),
+            date: `${ym}-${safeDay}`,
+            effectiveDate: '',
+            category: inc.category,
+            isRecurring: true,
+            status: 'pending',
+            paymentMethod: 'Pix',
+            notes: 'Receita mensal recorrente'
+          });
+          created = true;
+        }
+      });
+
+      if (created) saveState();
+    }
+
+    // =========================================================================
+    // 3. MOTOR CONTÁBIL CENTRAL
+    // =========================================================================
+    function getBankBalanceUpTo(limitDateStr = null) {
+      let bankBalance = 0;
+      state.transactions.forEach(t => {
+        if (limitDateStr && t.date > limitDateStr) return;
+        if (t.kind === 'income' && t.status === 'paid') {
+          bankBalance += Number(t.amount);
+        } else if (t.kind === 'expense' && t.status === 'paid' && t.paymentMethod !== 'Cartão de crédito') {
+          bankBalance -= Number(t.amount);
+        }
+      });
+      state.installmentPlans.forEach(plan => {
+        if (!plan.cardId) {
+          plan.installments.forEach(inst => {
+            if (limitDateStr && inst.dueDate > limitDateStr) return;
+            if (inst.status === 'paid') bankBalance -= Number(inst.amount);
+          });
+        }
+      });
+      return bankBalance;
+    }
+
+    function calculateFinancialSummary(ym) {
+      ensureRecurringInstancesForMonth(ym);
+      const bankBalance = getBankBalanceUpTo();
+
+      let monthIncomeReceived = 0;
+      let monthIncomePending = 0;
+      let monthDirectExpensePaid = 0;
+      let monthDirectExpensePending = 0;
+      let pendingCount = 0;
+      let paidCount = 0;
+
+      state.transactions.filter(t => t.date.startsWith(ym)).forEach(t => {
+        if (t.kind === 'income') {
+          if (t.status === 'paid') monthIncomeReceived += Number(t.amount);
+          else monthIncomePending += Number(t.amount);
+        } else if (t.kind === 'expense' && t.paymentMethod !== 'Cartão de crédito') {
+          if (t.status === 'paid') {
+            monthDirectExpensePaid += Number(t.amount);
+            paidCount++;
+          } else {
+            monthDirectExpensePending += Number(t.amount);
+            pendingCount++;
+          }
+        }
+      });
+
+      state.installmentPlans.filter(p => !p.cardId).forEach(plan => {
+        plan.installments.filter(i => i.dueDate.startsWith(ym)).forEach(inst => {
+          if (inst.status === 'paid') {
+            monthDirectExpensePaid += Number(inst.amount);
+            paidCount++;
+          } else {
+            monthDirectExpensePending += Number(inst.amount);
+            pendingCount++;
+          }
+        });
+      });
+
+      let monthInvoicesTotal = 0;
+      let monthInvoicesUnpaid = 0;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const cardInvoices = state.cards.map(card => {
+        const items = [];
+        state.transactions.filter(t => t.kind === 'expense' && t.cardId === card.id && t.invoiceMonth === ym)
+          .forEach(t => items.push({ id: t.id, desc: t.description, date: t.date, amount: Number(t.amount) }));
+
+        state.installmentPlans.filter(p => p.cardId === card.id).forEach(plan => {
+          plan.installments.forEach(inst => {
+            const invM = getInvoiceMonthForPurchase(inst.dueDate, card);
+            if (invM === ym) {
+              items.push({
+                id: `${plan.id}_${inst.number}`,
+                desc: `${plan.description} (${inst.number}/${plan.installmentsCount})`,
+                date: inst.dueDate,
+                amount: Number(inst.amount)
+              });
+            }
+          });
+        });
+
+        const total = items.reduce((acc, i) => acc + i.amount, 0);
+        const isPaid = state.transactions.some(t => t.type === 'card_payment' && t.cardId === card.id && t.invoiceMonth === ym && t.status === 'paid');
+        const closeDateStr = `${ym}-${String(card.closingDay).padStart(2, '0')}`;
+        const isClosed = todayStr >= closeDateStr;
+
+        monthInvoicesTotal += total;
+        if (!isPaid && total > 0) {
+          monthInvoicesUnpaid += total;
+          pendingCount++;
+        } else if (isPaid && total > 0) {
+          paidCount++;
+        }
+        return { card, items, total, isPaid, isClosed };
+      });
+
+      let totalCreditAvailable = 0;
+      state.cards.forEach(card => {
+        if (card.manualAvailableLimit !== null && card.manualAvailableLimit !== '' && !isNaN(card.manualAvailableLimit)) {
+          totalCreditAvailable += Number(card.manualAvailableLimit);
+          return;
+        }
+        let used = 0;
+        state.transactions.filter(t => t.kind === 'expense' && t.cardId === card.id).forEach(t => {
+          const paidInv = state.transactions.some(p => p.type === 'card_payment' && p.cardId === card.id && p.invoiceMonth === t.invoiceMonth && p.status === 'paid');
+          if (!paidInv) used += Number(t.amount);
+        });
+        state.installmentPlans.filter(p => p.cardId === card.id).forEach(plan => {
+          plan.installments.forEach(inst => {
+            const invM = getInvoiceMonthForPurchase(inst.dueDate, card);
+            const paidInv = state.transactions.some(p => p.type === 'card_payment' && p.cardId === card.id && p.invoiceMonth === invM && p.status === 'paid');
+            if (!paidInv) used += Number(inst.amount);
+          });
+        });
+        totalCreditAvailable += Math.max(0, Number(card.totalLimit) - used);
+      });
+
+      const projectedBalance = bankBalance + monthIncomePending - monthDirectExpensePending - monthInvoicesUnpaid;
+
+      return {
+        bankBalance,
+        projectedBalance,
+        totalCreditAvailable,
+        monthIncomeTotal: monthIncomeReceived + monthIncomePending,
+        monthIncomeReceived,
+        monthIncomePending,
+        monthExpenseTotal: monthDirectExpensePaid + monthDirectExpensePending + monthInvoicesTotal,
+        monthPendingTotal: monthDirectExpensePending + monthInvoicesUnpaid,
+        monthPaidTotal: monthDirectExpensePaid + (monthInvoicesTotal - monthInvoicesUnpaid),
+        pendingCount,
+        paidCount,
+        cardInvoices
+      };
+    }
+
+    // =========================================================================
+    // 4. RENDERIZAÇÃO GERAL E DASHBOARD
+    // =========================================================================
+    function renderAll() {
+      const [y, m] = currentYearMonth.split('-').map(Number);
+      const label = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      document.getElementById('currentMonthLabel').textContent = label;
+      document.getElementById('demoBanner').classList.toggle('hidden', !state.isDemo);
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === activeTab;
+        btn.className = `nav-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${active ? 'bg-roseDust-500 text-white shadow-xs' : 'text-roseDust-700 hover:bg-roseDust-100'}`;
+      });
+      document.querySelectorAll('.nav-btn-mob').forEach(btn => {
+        const active = btn.dataset.tab === activeTab;
+        btn.className = `nav-btn-mob flex flex-col items-center gap-0.5 text-[10px] font-semibold px-2 py-1 rounded-xl ${active ? 'text-roseDust-500 bg-roseDust-100' : 'text-roseDust-700/70'}`;
+      });
+
+      // Popula selects de categorias
+      ['filterCategory', 'repCategory'].forEach(selId => {
+        const sel = document.getElementById(selId);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = `<option value="all">${selId === 'filterCategory' ? 'Todas as categorias' : 'Todas Categorias'}</option>` +
+          state.categories.map(c => `<option value="${c}">${c}</option>`).join('');
+        sel.value = prev || 'all';
+      });
+
+      renderDashboard();
+      if (activeTab === 'lancamentos') renderTransactions();
+      if (activeTab === 'calendario') renderCalendar();
+      if (activeTab === 'parcelas') renderInstallmentsAndRecurring();
+      if (activeTab === 'cartoes') renderCards();
+      if (activeTab === 'assistente') renderAssistant();
+      if (activeTab === 'relatorios') renderReports();
+      if (activeTab === 'planejamento') renderPlanning();
+      if (activeTab === 'ajustes') renderSettings();
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const s = calculateFinancialSummary(currentYearMonth);
+
+      document.getElementById('dashBankBalance').textContent = formatBRL(s.bankBalance);
+      const projEl = document.getElementById('dashProjectedBalance');
+      projEl.textContent = formatBRL(s.projectedBalance);
+      projEl.className = `text-2xl font-bold ${s.projectedBalance < 0 ? 'text-rose-600' : 'text-roseDust-600'}`;
+
+      document.getElementById('dashCreditLimit').textContent = formatBRL(s.totalCreditAvailable);
+      document.getElementById('dashMonthIncome').textContent = formatBRL(s.monthIncomeTotal);
+      document.getElementById('dashMonthIncomeSub').textContent = `Recebido: ${formatBRL(s.monthIncomeReceived)} | Previsto: ${formatBRL(s.monthIncomePending)}`;
+      document.getElementById('dashMonthExpense').textContent = formatBRL(s.monthExpenseTotal);
+      document.getElementById('dashPendingTotal').textContent = formatBRL(s.monthPendingTotal);
+      document.getElementById('dashPendingCount').textContent = `${s.pendingCount} compromisso(s)`;
+      document.getElementById('dashPaidTotal').textContent = formatBRL(s.monthPaidTotal);
+      document.getElementById('dashPaidCount').textContent = `${s.paidCount} quitado(s)`;
+
+      // Alertas de Orçamento e Déficit no Dashboard
+      const alertsBox = document.getElementById('dashAlertsBox');
+      const alerts = [];
+      if (s.projectedBalance < 0) {
+        alerts.push(`⚠️ Atenção: Seu saldo livre projetado para este mês está negativo em <strong>${formatBRL(Math.abs(s.projectedBalance))}</strong>. Veja a ordem de prioridade no <strong>Assistente IA</strong>.`);
+      }
+      state.budgets.forEach(b => {
+        const spent = getCategorySpentInMonth(b.category, currentYearMonth);
+        const pct = b.limit > 0 ? (spent / b.limit) * 100 : 0;
+        if (pct >= 100) {
+          alerts.push(`🚨 Orçamento ultrapassado em <strong>${b.category}</strong>: ${formatBRL(spent)} de ${formatBRL(b.limit)} (${Math.round(pct)}%).`);
+        } else if (pct >= 80) {
+          alerts.push(`⚡ Próximo do limite em <strong>${b.category}</strong>: ${formatBRL(spent)} de ${formatBRL(b.limit)} (${Math.round(pct)}%).`);
+        }
+      });
+      alertsBox.classList.toggle('hidden', alerts.length === 0);
+      alertsBox.innerHTML = alerts.map(msg => `
+        <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center justify-between gap-2">
+          <span>${msg}</span>
+        </div>
+      `).join('');
+
+      // Próximos vencimentos
+      const upcomingBills = [];
+      state.transactions.filter(t => t.kind === 'expense' && t.paymentMethod !== 'Cartão de crédito' && t.date.startsWith(currentYearMonth) && t.status === 'pending')
+        .forEach(t => upcomingBills.push({ id: t.id, source: 'tx', title: t.description, date: t.date, amount: t.amount }));
+
+      state.installmentPlans.filter(p => !p.cardId).forEach(plan => {
+        plan.installments.filter(i => i.dueDate.startsWith(currentYearMonth) && i.status === 'pending')
+          .forEach(i => upcomingBills.push({ planId: plan.id, instNum: i.number, source: 'inst', title: `${plan.description} (${i.number}/${plan.installmentsCount})`, date: i.dueDate, amount: i.amount }));
+      });
+      upcomingBills.sort((a, b) => a.date.localeCompare(b.date));
+
+      document.getElementById('dashUpcomingBills').innerHTML = upcomingBills.length ? upcomingBills.slice(0, 5).map(b => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-roseDust-50 border border-roseDust-100">
+          <div>
+            <p class="font-semibold text-roseDust-900">${b.title}</p>
+            <p class="text-[11px] text-roseDust-700/75">Vence em ${formatDateBR(b.date)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-rose-700">${formatBRL(b.amount)}</span>
+            <button onclick="${b.source === 'tx' ? `toggleTxStatus('${b.id}')` : `toggleInstallmentStatus('${b.planId}', ${b.instNum})`}" class="px-2 py-1 rounded-lg bg-white border border-roseDust-200 text-[11px] font-semibold text-roseDust-700 hover:bg-roseDust-500 hover:text-white transition">Pagar</button>
+          </div>
+        </div>
+      `).join('') : '<p class="text-roseDust-700/60 py-2">Nenhuma conta pendente neste mês.</p>';
+
+      // Próximas receitas
+      const incomes = state.transactions.filter(t => t.kind === 'income' && t.date.startsWith(currentYearMonth))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById('dashUpcomingIncomes').innerHTML = incomes.length ? incomes.map(inc => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-roseDust-50 border border-roseDust-100">
+          <div>
+            <p class="font-semibold text-roseDust-900">${inc.description}</p>
+            <p class="text-[11px] text-roseDust-700/75">${formatDateBR(inc.date)} • ${inc.status === 'paid' ? 'Recebida' : 'Prevista'}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-emerald-700">${formatBRL(inc.amount)}</span>
+            ${inc.status === 'pending' ? `<button onclick="toggleTxStatus('${inc.id}')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">Confirmar</button>` : '<span class="text-[11px] text-emerald-700 font-semibold">✓</span>'}
+          </div>
+        </div>
+      `).join('') : '<p class="text-roseDust-700/60 py-2">Nenhuma receita cadastrada neste mês.</p>';
+
+      // Faturas
+      document.getElementById('dashCardInvoices').innerHTML = s.cardInvoices.map(inv => `
+        <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-100 flex items-center justify-between">
+          <div>
+            <p class="font-bold text-roseDust-900">${inv.card.name}</p>
+            <p class="text-[11px] text-roseDust-700/75">Vencimento dia ${inv.card.dueDay} • ${inv.items.length} lançamento(s)</p>
+          </div>
+          <div class="text-right">
+            <p class="font-bold text-roseDust-900">${formatBRL(inv.total)}</p>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${inv.isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${inv.isPaid ? 'Fatura Paga' : (inv.isClosed ? 'Fechada' : 'Aberta')}</span>
+          </div>
+        </div>
+      `).join('');
+
+      // Parcelamentos ativos
+      const activePlans = state.installmentPlans.filter(p => p.installments.some(i => i.status === 'pending'));
+      document.getElementById('dashActiveInstallments').innerHTML = activePlans.length ? activePlans.map(p => {
+        const paidCount = p.installments.filter(i => i.status === 'paid').length;
+        const remainingVal = p.installments.filter(i => i.status === 'pending').reduce((a, b) => a + Number(b.amount), 0);
+        return `
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-100">
+            <div class="flex justify-between font-semibold text-roseDust-900">
+              <span>${p.description}</span>
+              <span>${paidCount}/${p.installmentsCount} pagas</span>
+            </div>
+            <div class="flex justify-between text-[11px] text-roseDust-700/80 mt-1">
+              <span>${p.storeOrCard}</span>
+              <span>Falta: <strong>${formatBRL(remainingVal)}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('') : '<p class="text-roseDust-700/60 py-2">Nenhum parcelamento ativo.</p>';
+    }
+
+    // =========================================================================
+    // 5. EXTRATO DE RECEITAS E DESPESAS (COM EDIÇÃO E FILTROS)
+    // =========================================================================
+    function renderTransactions() {
+      const search = (document.getElementById('filterSearch').value || '').toLowerCase();
+      const typeF = document.getElementById('filterType').value;
+      const catF = document.getElementById('filterCategory').value;
+      const statusF = document.getElementById('filterStatus').value;
+
+      let list = state.transactions.filter(t => t.date.startsWith(currentYearMonth));
+      if (search) list = list.filter(t => t.description.toLowerCase().includes(search) || (t.notes || '').toLowerCase().includes(search));
+      if (typeF !== 'all') list = list.filter(t => t.kind === typeF);
+      if (catF !== 'all') list = list.filter(t => t.category === catF);
+      if (statusF !== 'all') list = list.filter(t => t.status === statusF);
+
+      list.sort((a, b) => b.date.localeCompare(a.date));
+
+      const container = document.getElementById('transactionsList');
+      if (!list.length) {
+        container.innerHTML = '<div class="card-soft rounded-2xl p-6 text-center text-xs text-roseDust-700/70">Nenhuma movimentação encontrada para os filtros selecionados.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(t => {
+        const isInc = t.kind === 'income';
+        const isCredit = t.paymentMethod === 'Cartão de crédito';
+        return `
+          <div class="card-soft rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isInc ? 'bg-emerald-50 text-emerald-700' : 'bg-roseDust-100 text-roseDust-600'}">
+                <i data-lucide="${isInc ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-roseDust-900 truncate">${t.description}</p>
+                <p class="text-[11px] text-roseDust-700/75 truncate">
+                  ${formatDateBR(t.date)} • ${t.category} • ${t.paymentMethod}
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="text-right mr-1">
+                <p class="text-xs font-bold ${isInc ? 'text-emerald-700' : 'text-roseDust-900'}">${isInc ? '+' : '-'} ${formatBRL(t.amount)}</p>
+                ${!isCredit ? `
+                  <button onclick="toggleTxStatus('${t.id}')" class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${t.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                    ${t.status === 'paid' ? (isInc ? 'Recebida' : 'Paga') : (isInc ? 'Prevista' : 'Pendente')}
+                  </button>
+                ` : '<span class="text-[10px] text-purple-700 font-semibold">Na Fatura</span>'}
+              </div>
+              <button onclick="openEditTransaction('${t.id}')" class="p-1.5 text-roseDust-700/60 hover:text-roseDust-500 transition" title="Editar">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button onclick="deleteTransaction('${t.id}')" class="p-1.5 text-roseDust-700/50 hover:text-rose-600 transition" title="Excluir">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. CALENDÁRIO FINANCEIRO POR PERÍODO E PROJEÇÃO DE SALDO
+    // =========================================================================
+    function initCalendarDates() {
+      const startInput = document.getElementById('calStartDate');
+      const endInput = document.getElementById('calEndDate');
+      if (!startInput.value || !startInput.value.startsWith(currentYearMonth)) {
+        const [y, m] = currentYearMonth.split('-').map(Number);
+        const lastDay = new Date(y, m, 0).getDate();
+        startInput.value = `${currentYearMonth}-01`;
+        endInput.value = `${currentYearMonth}-${String(lastDay).padStart(2, '0')}`;
+      }
+    }
+
+    function setCalendarPreset(preset) {
+      const [y, m] = currentYearMonth.split('-').map(Number);
+      const lastDay = String(new Date(y, m, 0).getDate()).padStart(2, '0');
+      if (preset === '1-15') {
+        document.getElementById('calStartDate').value = `${currentYearMonth}-01`;
+        document.getElementById('calEndDate').value = `${currentYearMonth}-15`;
+      } else if (preset === '16-end') {
+        document.getElementById('calStartDate').value = `${currentYearMonth}-16`;
+        document.getElementById('calEndDate').value = `${currentYearMonth}-${lastDay}`;
+      } else {
+        document.getElementById('calStartDate').value = `${currentYearMonth}-01`;
+        document.getElementById('calEndDate').value = `${currentYearMonth}-${lastDay}`;
+      }
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      initCalendarDates();
+      const start = document.getElementById('calStartDate').value;
+      const end = document.getElementById('calEndDate').value;
+      const statusFilter = document.getElementById('calStatusFilter').value;
+
+      // Coleta todos os eventos do intervalo (receitas, despesas diretas, parcelas de loja, vencimentos de faturas)
+      const events = [];
+
+      state.transactions.forEach(t => {
+        if (t.paymentMethod === 'Cartão de crédito') return; // entra no vencimento da fatura
+        if (t.date >= start && t.date <= end) {
+          events.push({
+            date: t.date,
+            kind: t.kind,
+            title: t.description,
+            subtitle: `${t.category} • ${t.paymentMethod}`,
+            amount: Number(t.amount),
+            status: t.status
+          });
+        }
+      });
+
+      // Parcelas fora do cartão
+      state.installmentPlans.filter(p => !p.cardId).forEach(plan => {
+        plan.installments.forEach(inst => {
+          if (inst.dueDate >= start && inst.dueDate <= end) {
+            events.push({
+              date: inst.dueDate,
+              kind: 'expense',
+              title: `${plan.description} (${inst.number}/${plan.installmentsCount})`,
+              subtitle: plan.storeOrCard,
+              amount: Number(inst.amount),
+              status: inst.status
+            });
+          }
+        });
+      });
+
+      // Vencimento de faturas de cartões no intervalo
+      const monthsInRange = new Set([start.slice(0, 7), end.slice(0, 7)]);
+      monthsInRange.forEach(ym => {
+        const summary = calculateFinancialSummary(ym);
+        summary.cardInvoices.forEach(inv => {
+          if (inv.total <= 0) return;
+          const dueStr = `${ym}-${String(inv.card.dueDay).padStart(2, '0')}`;
+          if (dueStr >= start && dueStr <= end) {
+            // Evita duplicar se já existe transação card_payment no mesmo dia
+            const alreadyLogged = events.some(e => e.title.includes(`Fatura ${inv.card.name} (${ym})`));
+            if (!alreadyLogged) {
+              events.push({
+                date: dueStr,
+                kind: 'expense',
+                title: `Fatura Cartão ${inv.card.name}`,
+                subtitle: `${inv.items.length} compra(s) na fatura`,
+                amount: inv.total,
+                status: inv.isPaid ? 'paid' : 'pending'
+              });
+            }
+          }
+        });
+      });
+
+      events.sort((a, b) => a.date.localeCompare(b.date) || (a.kind === 'income' ? -1 : 1));
+
+      const filteredEvents = statusFilter === 'all' ? events : events.filter(e => e.status === statusFilter);
+
+      let reservePending = 0;
+      let incomePeriod = 0;
+      let paidPeriod = 0;
+
+      events.forEach(e => {
+        if (e.kind === 'income') incomePeriod += e.amount;
+        else if (e.status === 'pending') reservePending += e.amount;
+        else paidPeriod += e.amount;
+      });
+
+      // Saldo base antes do início do período
+      const dayBeforeStart = addDaysToDate(start, -1);
+      let runningBalance = getBankBalanceUpTo(dayBeforeStart);
+
+      const timelineHTML = filteredEvents.length ? filteredEvents.map(ev => {
+        if (ev.kind === 'income') runningBalance += ev.amount;
+        else runningBalance -= ev.amount;
+
+        return `
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white border border-roseDust-200 text-roseDust-900">${formatDateBR(ev.date)}</span>
+                <strong class="text-xs text-roseDust-900">${ev.title}</strong>
+              </div>
+              <p class="text-[11px] text-roseDust-700/75 mt-0.5">${ev.subtitle} • <span class="font-semibold ${ev.status === 'paid' ? 'text-emerald-700' : 'text-amber-700'}">${ev.status === 'paid' ? (ev.kind === 'income' ? 'Recebida' : 'Paga') : (ev.kind === 'income' ? 'Prevista' : 'Pendente')}</span></p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs font-bold ${ev.kind === 'income' ? 'text-emerald-700' : 'text-rose-700'}">${ev.kind === 'income' ? '+' : '-'} ${formatBRL(ev.amount)}</p>
+              <p class="text-[10px] text-roseDust-700/80">Saldo projetado: <strong class="${runningBalance < 0 ? 'text-rose-600' : 'text-roseDust-900'}">${formatBRL(runningBalance)}</strong></p>
+            </div>
+          </div>
+        `;
+      }).join('') : '<p class="text-xs text-roseDust-700/65 py-3">Nenhum compromisso ou receita neste intervalo.</p>';
+
+      document.getElementById('calReserveTotal').textContent = formatBRL(reservePending);
+      document.getElementById('calIncomeTotal').textContent = formatBRL(incomePeriod);
+      document.getElementById('calPaidTotal').textContent = formatBRL(paidPeriod);
+      const endBalEl = document.getElementById('calEndBalance');
+      endBalEl.textContent = formatBRL(runningBalance);
+      endBalEl.className = `text-sm font-bold ${runningBalance < 0 ? 'text-rose-600' : 'text-roseDust-900'}`;
+      document.getElementById('calendarTimeline').innerHTML = timelineHTML;
+    }
+
+    // =========================================================================
+    // 7. PARCELAMENTOS (RIACHUELO / CARTÃO) & RECORRENTES
+    // =========================================================================
+    function renderInstallmentsAndRecurring() {
+      const pList = document.getElementById('installmentPlansList');
+      pList.innerHTML = state.installmentPlans.length ? state.installmentPlans.map(plan => {
+        const paidAmount = plan.installments.filter(i => i.status === 'paid').reduce((a, b) => a + Number(b.amount), 0);
+        const remAmount = plan.installments.filter(i => i.status === 'pending').reduce((a, b) => a + Number(b.amount), 0);
+        const interestBadge = plan.hasInterest
+          ? `Com juros (${plan.interestRate || 0}% a.m. • ${plan.interestFreeCount || 0}x sem juros)`
+          : `Sem juros (${plan.interestFreeCount || plan.installmentsCount}x sem juros)`;
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-roseDust-50 border border-roseDust-200 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-bold text-roseDust-900">${plan.description}</h3>
+                <p class="text-[11px] text-roseDust-700/80">${plan.storeOrCard} • ${interestBadge}</p>
+              </div>
+              <button onclick="deleteInstallmentPlan('${plan.id}')" class="text-roseDust-700/50 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div class="flex justify-between text-[11px] bg-white p-2 rounded-xl border border-roseDust-100">
+              <span>Pago: <strong class="text-emerald-700">${formatBRL(paidAmount)}</strong></span>
+              <span>Falta pagar: <strong class="text-rose-700">${formatBRL(remAmount)}</strong></span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              ${plan.installments.map(inst => `
+                <button onclick="toggleInstallmentStatus('${plan.id}', ${inst.number})" class="p-2 rounded-xl border text-left transition ${inst.status === 'paid' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-white border-roseDust-200 text-roseDust-900 hover:border-roseDust-500'}">
+                  <div class="flex justify-between text-[10px] font-bold">
+                    <span>${inst.number} de ${plan.installmentsCount}</span>
+                    <span>${inst.status === 'paid' ? '✓ Paga' : 'Pendente'}</span>
+                  </div>
+                  <div class="text-[11px] font-semibold mt-0.5">${formatBRL(inst.amount)}</div>
+                  <div class="text-[9px] opacity-75">${formatDateBR(inst.dueDate)}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('') : '<p class="text-xs text-roseDust-700/60">Nenhuma compra parcelada cadastrada.</p>';
+
+      const rList = document.getElementById('recurringRulesList');
+      rList.innerHTML = state.recurringRules.length ? state.recurringRules.map(r => `
+        <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-200 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-roseDust-900">${r.description}</p>
+            <p class="text-[11px] text-roseDust-700/75">Todo dia ${r.dayOfMonth} • ${r.category} • ${r.paymentMethod}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-roseDust-900">${formatBRL(r.amount)}</span>
+            <button onclick="deleteRecurringRule('${r.id}')" class="text-roseDust-700/50 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+      `).join('') : '<p class="text-xs text-roseDust-700/60">Nenhuma despesa recorrente configurada.</p>';
+    }
+
+    // =========================================================================
+    // 8. CARTÕES DE CRÉDITO & SIMULADOR NUBANK
+    // =========================================================================
+    function renderCards() {
+      const s = calculateFinancialSummary(currentYearMonth);
+      document.getElementById('cardsContainer').innerHTML = s.cardInvoices.map(({ card, items, total, isPaid, isClosed }) => `
+        <div class="card-soft rounded-2xl p-4 space-y-3">
+          <div class="p-4 rounded-2xl text-white flex justify-between items-start" style="background: linear-gradient(135deg, ${card.color || '#C4687F'}, #2E1D23)">
+            <div>
+              <span class="text-[10px] uppercase tracking-wider opacity-80">Cartão de Crédito</span>
+              <h3 class="text-lg font-bold">${card.name}</h3>
+              <p class="text-[11px] opacity-85 mt-1">Fecha dia ${card.closingDay} • Vence dia ${card.dueDay}</p>
+            </div>
+            <div class="text-right">
+              <span class="text-[10px] opacity-80 block">Limite Total</span>
+              <strong class="text-sm">${formatBRL(card.totalLimit)}</strong>
+              <button onclick="openEditCard('${card.id}')" class="block ml-auto mt-1 text-[10px] underline opacity-85">Editar cartão</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between bg-roseDust-50 p-3 rounded-xl border border-roseDust-100">
+            <div>
+              <span class="text-[11px] text-roseDust-700/80 block">Fatura ${currentYearMonth} (${isClosed ? 'Fechada' : 'Aberta'})</span>
+              <strong class="text-base font-bold text-roseDust-900">${formatBRL(total)}</strong>
+            </div>
+            ${total > 0 ? (
+              isPaid
+                ? '<span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">✓ Fatura Paga</span>'
+                : `<button onclick="payCardInvoice('${card.id}', '${currentYearMonth}', ${total})" class="px-3 py-1.5 rounded-xl bg-roseDust-500 hover:bg-roseDust-600 text-white text-xs font-semibold">Pagar Fatura</button>`
+            ) : '<span class="text-xs text-roseDust-700/60">Sem compras</span>'}
+          </div>
+
+          <div class="space-y-1.5 max-h-48 overflow-y-auto">
+            <p class="text-[11px] font-bold text-roseDust-700">Compras nesta fatura:</p>
+            ${items.length ? items.map(it => `
+              <div class="flex justify-between text-xs py-1.5 border-b border-roseDust-100 last:border-0">
+                <span class="text-roseDust-900 truncate pr-2">${it.desc} <small class="text-roseDust-700/60">(${formatDateBR(it.date)})</small></span>
+                <strong class="text-roseDust-900 shrink-0">${formatBRL(it.amount)}</strong>
+              </div>
+            `).join('') : '<p class="text-[11px] text-roseDust-700/60">Nenhuma compra nesta fatura.</p>'}
+          </div>
+        </div>
+      `).join('');
+
+      // Preenche valor inicial da fatura Nubank no simulador se vazio
+      const nbInv = s.cardInvoices.find(i => i.card.name.toLowerCase().includes('nubank'));
+      const nbInput = document.getElementById('nbInvoiceVal');
+      if (nbInv && nbInv.total > 0 && !nbInput.value) {
+        nbInput.value = nbInv.total.toFixed(2);
+      }
+      simulateNubank();
+    }
+
+    function simulateNubank() {
+      const invoice = parseFloat(document.getElementById('nbInvoiceVal').value) || 0;
+      const downPayment = parseFloat(document.getElementById('nbDownPayment').value) || 0;
+      const n = parseInt(document.getElementById('nbInstallments').value, 10) || 2;
+      const ratePct = parseFloat(document.getElementById('nbInterestRate').value);
+      const out = document.getElementById('nubankSimulationResult');
+
+      if (invoice <= 0) {
+        out.innerHTML = '<p class="text-roseDust-700/70">Informe o valor da fatura acima para comparar as alternativas.</p>';
+        return;
+      }
+
+      const financed = Math.max(0, invoice - downPayment);
+      // IOF legal sobre operações de crédito: 0,38% fixo + 0,0082% ao dia (aprox. 30 dias médios por parcela)
+      const iofFixed = financed * 0.0038;
+      const iofDaily = financed * 0.000082 * Math.min(365, n * 30);
+      const estimatedIOF = iofFixed + iofDaily;
+
+      if (isNaN(ratePct) || ratePct <= 0) {
+        out.innerHTML = `
+          <div class="p-3 rounded-xl bg-white border border-roseDust-200 space-y-1.5">
+            <p class="font-semibold text-roseDust-900">Fatura: ${formatBRL(invoice)} | Saldo a financiar: ${formatBRL(financed)}</p>
+            <p class="text-[11px] text-roseDust-700">• <strong>Pagamento Integral:</strong> Você paga exatamente <strong>${formatBRL(invoice)}</strong> (R$ 0,00 de encargos).</p>
+            <p class="text-[11px] text-roseDust-700">• <strong>IOF obrigatório caso financie/parcele:</strong> estimado em <strong>${formatBRL(estimatedIOF)}</strong> (0,38% fixo + 0,0082% ao dia).</p>
+            <p class="text-[11px] text-amber-800 font-medium">⚠️ Para calcular o valor exato das parcelas e o Custo Efetivo Total (CET), abra o app do Nubank em <em>Parcelar fatura</em> e digite acima a <strong>taxa de juros mensal (%)</strong> mostrada na tela.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const i = ratePct / 100;
+      const principalWithIOF = financed + estimatedIOF;
+      const installmentVal = principalWithIOF * (i * Math.pow(1 + i, n)) / (Math.pow(1 + i, n) - 1);
+      const totalPaidInstallments = downPayment + (installmentVal * n);
+      const extraCost = totalPaidInstallments - invoice;
+
+      out.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+            <span class="text-[10px] font-bold text-emerald-800 uppercase">Opção 1: Pagamento Integral</span>
+            <p class="text-sm font-bold text-emerald-900 mt-0.5">${formatBRL(invoice)}</p>
+            <p class="text-[11px] text-emerald-800">Encargos: R$ 0,00</p>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-roseDust-300">
+            <span class="text-[10px] font-bold text-roseDust-700 uppercase">Opção 2: Entrada + ${n}x de ${formatBRL(installmentVal)}</span>
+            <p class="text-sm font-bold text-rose-700 mt-0.5">Custo Total: ${formatBRL(totalPaidInstallments)}</p>
+            <p class="text-[11px] text-roseDust-800">Você pagará <strong>${formatBRL(extraCost)} a mais</strong> (juros + IOF est. ${formatBRL(estimatedIOF)}).</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. ASSISTENTE FINANCEIRO INTELIGENTE (BASEADO EM DADOS REAIS)
+    // =========================================================================
+    function buildPrioritizedCommitments(ym) {
+      const s = calculateFinancialSummary(ym);
+      const list = [];
+
+      // Despesas diretas pendentes
+      state.transactions.filter(t => t.kind === 'expense' && t.paymentMethod !== 'Cartão de crédito' && t.date.startsWith(ym) && t.status === 'pending')
+        .forEach(t => {
+          list.push({
+            title: t.description,
+            amount: Number(t.amount),
+            dueDate: t.date,
+            category: t.category,
+            isEssential: ESSENTIAL_CATEGORIES.includes(t.category),
+            hasInterestRisk: t.paymentMethod === 'Boleto' || t.category === 'Moradia',
+            reason: ESSENTIAL_CATEGORIES.includes(t.category)
+              ? `Despesa essencial (${t.category}) com vencimento em ${formatDateBR(t.date)}.`
+              : `Compromisso previsto (${t.category}) em ${formatDateBR(t.date)}.`
+          });
+        });
+
+      // Parcelas pendentes do mês
+      state.installmentPlans.filter(p => !p.cardId).forEach(plan => {
+        plan.installments.filter(i => i.dueDate.startsWith(ym) && i.status === 'pending').forEach(inst => {
+          list.push({
+            title: `${plan.description} (${inst.number}/${plan.installmentsCount})`,
+            amount: Number(inst.amount),
+            dueDate: inst.dueDate,
+            category: 'Compras',
+            isEssential: false,
+            hasInterestRisk: true,
+            reason: `Parcela de crediário/loja (${plan.storeOrCard}) vence em ${formatDateBR(inst.dueDate)} — atraso gera multa e juros.`
+          });
+        });
+      });
+
+      // Faturas de cartão em aberto
+      s.cardInvoices.forEach(inv => {
+        if (!inv.isPaid && inv.total > 0) {
+          const dueStr = `${ym}-${String(inv.card.dueDay).padStart(2, '0')}`;
+          list.push({
+            title: `Fatura ${inv.card.name}`,
+            amount: inv.total,
+            dueDate: dueStr,
+            category: 'Cartão',
+            isEssential: false,
+            hasInterestRisk: true,
+            reason: `Fatura vence dia ${inv.card.dueDay}. Atraso ou pagamento parcial aciona rotativo e IOF.`
+          });
+        }
+      });
+
+      // Ordena por: 1) Essenciais, 2) Risco de juros/multa, 3) Data de vencimento mais próxima
+      list.sort((a, b) => {
+        if (a.isEssential !== b.isEssential) return a.isEssential ? -1 : 1;
+        if (a.hasInterestRisk !== b.hasInterestRisk) return a.hasInterestRisk ? -1 : 1;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+
+      return list;
+    }
+
+    function renderAssistant() {
+      const s = calculateFinancialSummary(currentYearMonth);
+      const priorities = buildPrioritizedCommitments(currentYearMonth);
+      const diagBox = document.getElementById('assistantDiagnosticBox');
+
+      let statusHTML = '';
+      if (s.monthIncomeTotal === 0 && s.monthExpenseTotal === 0) {
+        statusHTML = `<div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-200">Ainda não há lançamentos cadastrados neste mês. Cadastre suas receitas e contas para eu calcular sua folga ou déficit real.</div>`;
+      } else if (s.projectedBalance < 0) {
+        statusHTML = `
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 space-y-1">
+            <strong>⚠️ Déficit Projetado de ${formatBRL(Math.abs(s.projectedBalance))}</strong>
+            <p>Seu saldo bancário (${formatBRL(s.bankBalance)}) somado às receitas previstas (${formatBRL(s.monthIncomePending)}) não cobre todas as pendências (${formatBRL(s.monthPendingTotal)}).</p>
+          </div>
+        `;
+      } else {
+        statusHTML = `
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-1">
+            <strong>✓ Orçamento Equilibrado</strong>
+            <p>Após quitar todas as pendências previstas (${formatBRL(s.monthPendingTotal)}), ainda restará <strong>${formatBRL(s.projectedBalance)}</strong> livre no mês.</p>
+          </div>
+        `;
+      }
+
+      const prioHTML = priorities.length ? `
+        <div class="space-y-1.5">
+          <p class="font-bold text-roseDust-900">Ordem sugerida de pagamento:</p>
+          ${priorities.map((p, idx) => `
+            <div class="p-2.5 rounded-xl bg-roseDust-50 border border-roseDust-100">
+              <div class="flex justify-between font-bold text-roseDust-900">
+                <span>${idx + 1}º ${p.title}</span>
+                <span>${formatBRL(p.amount)}</span>
+              </div>
+              <p class="text-[11px] text-roseDust-700/80 mt-0.5">${p.reason}</p>
+            </div>
+          `).join('')}
+        </div>
+      ` : '<p class="text-roseDust-700/70">Nenhuma conta pendente neste mês.</p>';
+
+      diagBox.innerHTML = statusHTML + prioHTML;
+
+      // Renderiza mensagens do chat
+      const chatBox = document.getElementById('assistantChatHistory');
+      chatBox.innerHTML = assistantMessages.map(m => `
+        <div class="flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[88%] p-3 rounded-2xl leading-relaxed ${m.sender === 'user' ? 'bg-roseDust-500 text-white rounded-br-xs' : 'bg-white border border-roseDust-200 text-roseDust-900 rounded-bl-xs'}">
+            ${m.text}
+          </div>
+        </div>
+      `).join('');
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function askAssistantPreset(question) {
+      document.getElementById('assistantInput').value = question;
+      handleAssistantSubmit(new Event('submit'));
+    }
+
+    function handleAssistantSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('assistantInput');
+      const q = input.value.trim();
+      if (!q) return;
+
+      assistantMessages.push({ sender: 'user', text: q });
+      const answer = generateAssistantReply(q);
+      assistantMessages.push({ sender: 'bot', text: answer });
+      input.value = '';
+      renderAssistant();
+    }
+
+    function generateAssistantReply(rawQuestion) {
+      const q = rawQuestion.toLowerCase();
+      const s = calculateFinancialSummary(currentYearMonth);
+      const priorities = buildPrioritizedCommitments(currentYearMonth);
+
+      // 1. Pergunta sobre Uber ou estabelecimento/palavra-chave específica
+      if (q.includes('uber') || q.includes('gastando com') || q.includes('gastei com')) {
+        const match = q.match(/(?:uber|gastando com|gastei com)\s*([a-zà-ú0-9\s]*)/i);
+        const term = q.includes('uber') ? 'uber' : (match && match[1] ? match[1].replace(/[?.,!]/g, '').trim() : '');
+        if (term) {
+          const matching = state.transactions.filter(t => t.kind === 'expense' && t.date.startsWith(currentYearMonth) &&
+            (t.description.toLowerCase().includes(term) || t.category.toLowerCase().includes(term)));
+          const sum = matching.reduce((a, b) => a + Number(b.amount), 0);
+          if (!matching.length) {
+            return `Não encontrei nenhum gasto contendo <strong>"${term}"</strong> cadastrado em ${currentYearMonth}.`;
+          }
+          return `Neste mês (${currentYearMonth}), você realizou <strong>${matching.length} lançamento(s)</strong> relacionados a <strong>"${term}"</strong>, somando <strong>${formatBRL(sum)}</strong>.`;
+        }
+      }
+
+      // 2. Pergunta sobre parcelas em um mês específico (ex: dezembro, janeiro...)
+      const monthsMap = {
+        'janeiro': '01', 'fevereiro': '02', 'março': '03', 'marco': '03', 'abril': '04',
+        'maio': '05', 'junho': '06', 'julho': '07', 'agosto': '08', 'setembro': '09',
+        'outubro': '10', 'novembro': '11', 'dezembro': '12'
+      };
+      for (const [mName, mNum] of Object.entries(monthsMap)) {
+        if (q.includes(mName) && q.includes('parcela')) {
+          const year = currentYearMonth.slice(0, 4);
+          const targetYm = `${year}-${mNum}`;
+          const items = [];
+          state.installmentPlans.forEach(p => {
+            p.installments.filter(i => i.dueDate.startsWith(targetYm) && i.status === 'pending').forEach(i => {
+              items.push(`${p.description} (${i.number}/${p.installmentsCount}): <strong>${formatBRL(i.amount)}</strong>`);
+            });
+          });
+          if (!items.length) {
+            return `Você não possui parcelas pendentes registradas para <strong>${mName}/${year}</strong>.`;
+          }
+          const total = state.installmentPlans.reduce((acc, p) => acc + p.installments.filter(i => i.dueDate.startsWith(targetYm) && i.status === 'pending').reduce((a, b) => a + Number(b.amount), 0), 0);
+          return `Para <strong>${mName}/${year}</strong>, você tem <strong>${items.length} parcela(s)</strong> pendente(s) totalizando <strong>${formatBRL(total)}</strong>:<br>• ${items.join('<br>• ')}`;
+        }
+      }
+
+      // 3. Quanto tenho que pagar até o dia X?
+      const dayMatch = q.match(/dia\s+(\d{1,2})/);
+      if (dayMatch && (q.includes('pagar') || q.includes('vence'))) {
+        const dayLimit = String(Math.min(31, parseInt(dayMatch[1], 10))).padStart(2, '0');
+        const limitDate = `${currentYearMonth}-${dayLimit}`;
+        const dueItems = priorities.filter(p => p.dueDate <= limitDate);
+        const total = dueItems.reduce((a, b) => a + b.amount, 0);
+        if (!dueItems.length) {
+          return `Você não tem nenhuma conta pendente vencendo até o dia <strong>${dayLimit}</strong> deste mês.`;
+        }
+        return `Até o dia <strong>${dayLimit}/${currentYearMonth.slice(5, 7)}</strong>, você tem <strong>${dueItems.length} compromisso(s)</strong> pendente(s) somando <strong>${formatBRL(total)}</strong>:<br>• ${dueItems.map(i => `${i.title} (${formatDateBR(i.dueDate)}): <strong>${formatBRL(i.amount)}</strong>`).join('<br>• ')}<br><br>Seu saldo bancário atual é de <strong>${formatBRL(s.bankBalance)}</strong>.`;
+      }
+
+      // 4. Quanto posso gastar até receber meu próximo salário?
+      if (q.includes('posso gastar') || q.includes('próximo salário') || q.includes('proximo salario')) {
+        const nextIncome = state.transactions
+          .filter(t => t.kind === 'income' && t.status === 'pending')
+          .sort((a, b) => a.date.localeCompare(b.date))[0];
+
+        if (!nextIncome) {
+          return `Não encontrei nenhuma receita prevista pendente cadastrada. Considerando todo o mês atual, seu saldo livre projetado após pagar todas as pendências é de <strong>${formatBRL(s.projectedBalance)}</strong>. Cadastre a data da sua próxima receita para eu calcular o limite exato até lá.`;
+        }
+        const billsBeforeIncome = priorities.filter(p => p.dueDate < nextIncome.date);
+        const sumBills = billsBeforeIncome.reduce((a, b) => a + b.amount, 0);
+        const safeToSpend = s.bankBalance - sumBills;
+        return `Sua próxima receita prevista é <strong>${nextIncome.description}</strong> (${formatBRL(nextIncome.amount)}) em <strong>${formatDateBR(nextIncome.date)}</strong>.<br>Antes dessa data, você tem <strong>${formatBRL(sumBills)}</strong> em contas pendentes. Descontando isso do seu saldo bancário atual (${formatBRL(s.bankBalance)}), você pode gastar até <strong>${formatBRL(Math.max(0, safeToSpend))}</strong> sem comprometer seus vencimentos.`;
+      }
+
+      // 5. Se eu pagar essa conta agora, vai faltar dinheiro para outra?
+      if (q.includes('faltar dinheiro') || q.includes('pagar essa conta') || q.includes('pagar agora')) {
+        if (!priorities.length) {
+          return `Você não tem contas pendentes neste mês e possui <strong>${formatBRL(s.bankBalance)}</strong> em saldo bancário.`;
+        }
+        const first = priorities[0];
+        const remainingAfterFirst = s.bankBalance - first.amount;
+        const otherPending = s.monthPendingTotal - first.amount;
+        if (s.projectedBalance < 0) {
+          return `<strong>Atenção:</strong> Seu saldo atual (${formatBRL(s.bankBalance)}) + receitas previstas (${formatBRL(s.monthIncomePending)}) apresenta um déficit de <strong>${formatBRL(Math.abs(s.projectedBalance))}</strong> para cobrir todas as pendências (${formatBRL(s.monthPendingTotal)}). Se pagar <strong>${first.title}</strong> (${formatBRL(first.amount)}) agora, sobrarão <strong>${formatBRL(remainingAfterFirst)}</strong> em conta para enfrentar <strong>${formatBRL(otherPending)}</strong> nas demais contas.`;
+        }
+        return `Se você pagar <strong>${first.title}</strong> (${formatBRL(first.amount)}) agora, seu saldo bancário irá para <strong>${formatBRL(remainingAfterFirst)}</strong>. Considerando suas receitas previstas (${formatBRL(s.monthIncomePending)}), <strong>não faltará dinheiro</strong> — você fechará o mês com <strong>${formatBRL(s.projectedBalance)}</strong> livre.`;
+      }
+
+      // 6. Ordem de prioridade
+      if (q.includes('ordem') || q.includes('priorizar') || q.includes('primeiro')) {
+        if (!priorities.length) {
+          return `Todas as suas contas registradas para ${currentYearMonth} já estão quitadas!`;
+        }
+        return `Com base nos vencimentos, essencialidade e risco de juros/multa, esta é a ordem recomendada:<br><br>${priorities.map((p, i) => `<strong>${i + 1}º ${p.title} — ${formatBRL(p.amount)}</strong><br><span class="text-[11px] opacity-80">${p.reason}</span>`).join('<br><br>')}`;
+      }
+
+      // 7. Gastando mais do que recebo?
+      if (q.includes('mais do que recebo') || q.includes('saldo') || q.includes('resumo')) {
+        const diff = s.monthIncomeTotal - s.monthExpenseTotal;
+        if (s.monthIncomeTotal === 0) {
+          return `Ainda não há receitas cadastradas para ${currentYearMonth}, enquanto suas despesas somam <strong>${formatBRL(s.monthExpenseTotal)}</strong>. Informe seu salário ou renda prevista para eu comparar.`;
+        }
+        if (diff < 0) {
+          return `<strong>Sim, neste mês suas despesas (${formatBRL(s.monthExpenseTotal)}) superam suas receitas (${formatBRL(s.monthIncomeTotal)}) em ${formatBRL(Math.abs(diff))}.</strong> Recomendo revisar gastos não essenciais e conferir a ordem de prioridade ao lado.`;
+        }
+        return `<strong>Não, neste mês você está no positivo.</strong> Suas receitas somam <strong>${formatBRL(s.monthIncomeTotal)}</strong> contra <strong>${formatBRL(s.monthExpenseTotal)}</strong> em despesas (superávit de <strong>${formatBRL(diff)}</strong>).`;
+      }
+
+      return `Analisei seu mês (${currentYearMonth}): seu saldo bancário atual é <strong>${formatBRL(s.bankBalance)}</strong>, há <strong>${formatBRL(s.monthPendingTotal)}</strong> em contas/faturas pendentes e seu saldo livre projetado é <strong>${formatBRL(s.projectedBalance)}</strong>. Experimente perguntar sobre uma data específica (ex: <em>"até o dia 15"</em>), categoria ou loja.`;
+    }
+
+    // =========================================================================
+    // 10. RELATÓRIOS E GRÁFICOS (CHART.JS)
+    // =========================================================================
+    function renderReports() {
+      const period = document.getElementById('repPeriod').value;
+      const catFilter = document.getElementById('repCategory').value;
+      const payFilter = document.getElementById('repPayment').value;
+      const search = (document.getElementById('repSearch').value || '').toLowerCase().trim();
+      const yearPrefix = currentYearMonth.slice(0, 4);
+
+      let expenses = state.transactions.filter(t => t.kind === 'expense' && t.type !== 'card_payment');
+      if (period === 'month') expenses = expenses.filter(t => t.date.startsWith(currentYearMonth));
+      else expenses = expenses.filter(t => t.date.startsWith(yearPrefix));
+
+      if (catFilter !== 'all') expenses = expenses.filter(t => t.category === catFilter);
+      if (payFilter !== 'all') expenses = expenses.filter(t => t.paymentMethod === payFilter);
+      if (search) expenses = expenses.filter(t => t.description.toLowerCase().includes(search));
+
+      const filteredSum = expenses.reduce((a, b) => a + Number(b.amount), 0);
+      const futureInstSum = state.installmentPlans.reduce((acc, p) => acc + p.installments.filter(i => i.status === 'pending').reduce((a, b) => a + Number(b.amount), 0), 0);
+      const recurringMonthlySum = state.recurringRules.reduce((a, b) => a + Number(b.amount), 0);
+
+      document.getElementById('repFilteredExpense').textContent = formatBRL(filteredSum);
+      document.getElementById('repFilteredCount').textContent = expenses.length;
+      document.getElementById('repFutureInstallments').textContent = formatBRL(futureInstSum);
+      document.getElementById('repRecurringTotal').textContent = formatBRL(recurringMonthlySum);
+
+      // Agrupamento por estabelecimento/descrição
+      const merchantMap = {};
+      expenses.forEach(e => {
+        const key = e.description.trim();
+        merchantMap[key] = (merchantMap[key] || 0) + Number(e.amount);
+      });
+      const sortedMerchants = Object.entries(merchantMap).sort((a, b) => b[1] - a[1]);
+      document.getElementById('repMerchantsList').innerHTML = sortedMerchants.length ? sortedMerchants.slice(0, 10).map(([name, val]) => `
+        <div class="flex justify-between py-1.5 px-2.5 rounded-xl bg-roseDust-50 border border-roseDust-100">
+          <span class="font-medium text-roseDust-900">${name}</span>
+          <strong class="text-roseDust-900">${formatBRL(val)}</strong>
+        </div>
+      `).join('') : '<p class="text-roseDust-700/60">Sem gastos registrados para o filtro.</p>';
+
+      if (!window.Chart) return;
+
+      // 1. Gráfico por Categoria
+      const catTotals = {};
+      expenses.forEach(e => { catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount); });
+      drawChart('chartCategories', 'doughnut', Object.keys(catTotals), [{
+        data: Object.values(catTotals),
+        backgroundColor: ['#C4687F', '#E8B2C1', '#8F3F54', '#F4A261', '#2A9D8F', '#820AD1', '#6D597A', '#B56576', '#E56B6F', '#EAAC8B']
+      }]);
+
+      // 2. Gráfico por Forma de Pagamento
+      const payTotals = {};
+      expenses.forEach(e => { payTotals[e.paymentMethod] = (payTotals[e.paymentMethod] || 0) + Number(e.amount); });
+      drawChart('chartPayments', 'bar', Object.keys(payTotals), [{
+        label: 'Valor (R$)',
+        data: Object.values(payTotals),
+        backgroundColor: '#C4687F',
+        borderRadius: 8
+      }]);
+
+      // 3 & 4. Comparativo Anual (Receitas vs Despesas e Evolução de Saldo)
+      const monthLabels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const incArr = [];
+      const expArr = [];
+      const balArr = [];
+      for (let m = 1; m <= 12; m++) {
+        const ym = `${yearPrefix}-${String(m).padStart(2, '0')}`;
+        const sumM = calculateFinancialSummary(ym);
+        incArr.push(sumM.monthIncomeTotal);
+        expArr.push(sumM.monthExpenseTotal);
+        balArr.push(sumM.monthIncomeTotal - sumM.monthExpenseTotal);
+      }
+
+      drawChart('chartIncomeVsExpense', 'bar', monthLabels, [
+        { label: 'Receitas', data: incArr, backgroundColor: '#10B981', borderRadius: 6 },
+        { label: 'Despesas', data: expArr, backgroundColor: '#C4687F', borderRadius: 6 }
+      ]);
+
+      drawChart('chartBalanceEvolution', 'line', monthLabels, [{
+        label: 'Resultado Mensal (R$)',
+        data: balArr,
+        borderColor: '#8F3F54',
+        backgroundColor: 'rgba(196, 104, 127, 0.15)',
+        fill: true,
+        tension: 0.35
+      }]);
+    }
+
+    function drawChart(canvasId, type, labels, datasets) {
+      const ctx = document.getElementById(canvasId);
+      if (!ctx) return;
+      if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+      chartInstances[canvasId] = new Chart(ctx, {
+        type,
+        data: { labels: labels.length ? labels : ['Sem dados'], datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { font: { size: 11 } } } }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 11. PLANEJAMENTO FINANCEIRO (METAS E ORÇAMENTO POR CATEGORIA)
+    // =========================================================================
+    function getCategorySpentInMonth(category, ym) {
+      return state.transactions
+        .filter(t => t.kind === 'expense' && t.type !== 'card_payment' && t.category === category && t.date.startsWith(ym))
+        .reduce((a, b) => a + Number(b.amount), 0);
+    }
+
+    function renderPlanning() {
+      // Metas
+      const goalsEl = document.getElementById('goalsList');
+      goalsEl.innerHTML = state.goals.length ? state.goals.map(g => {
+        const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.currentAmount / g.targetAmount) * 100)) : 0;
+        return `
+          <div class="p-3.5 rounded-2xl bg-roseDust-50 border border-roseDust-200 space-y-2">
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="text-xs font-bold text-roseDust-900">${g.name}</h3>
+                <p class="text-[11px] text-roseDust-700/75">${g.deadline ? `Meta até ${formatDateBR(g.deadline)}` : 'Sem prazo definido'}</p>
+              </div>
+              <button onclick="deleteGoal('${g.id}')" class="text-roseDust-700/50 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div class="w-full h-2.5 bg-roseDust-200 rounded-full overflow-hidden">
+              <div class="h-full bg-roseDust-500 rounded-full" style="width: ${pct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+              <span>Guardado: <strong>${formatBRL(g.currentAmount)}</strong> de ${formatBRL(g.targetAmount)} (${pct}%)</span>
+              <button onclick="addGoalDeposit('${g.id}')" class="px-2.5 py-1 rounded-lg bg-white border border-roseDust-300 font-semibold text-roseDust-800 hover:bg-roseDust-500 hover:text-white transition">+ Guardar valor</button>
+            </div>
+          </div>
+        `;
+      }).join('') : '<p class="text-xs text-roseDust-700/60">Nenhuma meta de economia criada.</p>';
+
+      // Orçamentos por categoria
+      const budgetsEl = document.getElementById('budgetsList');
+      budgetsEl.innerHTML = state.budgets.length ? state.budgets.map(b => {
+        const spent = getCategorySpentInMonth(b.category, currentYearMonth);
+        const pct = b.limit > 0 ? Math.round((spent / b.limit) * 100) : 0;
+        const barColor = pct >= 100 ? 'bg-rose-600' : (pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500');
+        return `
+          <div class="p-3 rounded-xl bg-roseDust-50 border border-roseDust-200 space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <strong>${b.category}</strong>
+              <div class="flex items-center gap-2">
+                <span>${formatBRL(spent)} / ${formatBRL(b.limit)} (${pct}%)</span>
+                <button onclick="deleteBudget('${b.category}')" class="text-roseDust-700/50 hover:text-rose-600">×</button>
+              </div>
+            </div>
+            <div class="w-full h-2 bg-roseDust-200 rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full" style="width: ${Math.min(100, pct)}%"></div>
+            </div>
+            ${pct >= 80 ? `<p class="text-[10px] font-semibold ${pct >= 100 ? 'text-rose-700' : 'text-amber-800'}">${pct >= 100 ? 'Limite mensal ultrapassado!' : 'Atenção: você já usou 80% ou mais deste orçamento.'}</p>` : ''}
+          </div>
+        `;
+      }).join('') : '<p class="text-xs text-roseDust-700/60">Nenhum teto de gastos configurado por categoria.</p>';
+    }
+
+    // =========================================================================
+    // 12. MODAIS, FORMULÁRIOS E EDIÇÕES
+    // =========================================================================
+    function openModal(type, editId = null) {
+      const modal = document.getElementById('universalModal');
+      const title = document.getElementById('modalTitle');
+      const body = document.getElementById('modalBody');
+      const today = new Date().toISOString().slice(0, 10);
+
+      if (type === 'expense') {
+        const tx = editId ? state.transactions.find(t => t.id === editId) : null;
+        title.textContent = tx ? 'Editar Despesa' : 'Cadastro Rápido de Despesa';
+        body.innerHTML = `
+          <form onsubmit="submitExpense(event, '${editId || ''}')" class="space-y-3 text-xs">
+            <div>
+              <label class="font-semibold block mb-1">Descrição (ex: Uber, Café, Mercado)*</label>
+              <input type="text" id="expDesc" value="${tx ? tx.description : ''}" oninput="autoDetectCategory(this.value)" required placeholder="Digite o que comprou..." class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 focus:border-roseDust-500 outline-none" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Valor (R$)*</label>
+                <input type="number" step="0.01" min="0.01" id="expAmount" value="${tx ? tx.amount : ''}" required placeholder="25,00" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Data da Compra*</label>
+                <input type="date" id="expDate" value="${tx ? tx.date : today}" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Categoria</label>
+                <select id="expCat" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  ${state.categories.map(c => `<option value="${c}" ${tx && tx.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Pagamento</label>
+                <select id="expPay" onchange="toggleCardField(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  ${['Pix', 'Cartão de débito', 'Cartão de crédito', 'Dinheiro', 'Boleto', 'Outros'].map(m => `<option value="${m}" ${tx && tx.paymentMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div id="expCardWrapper" class="${tx && tx.paymentMethod === 'Cartão de crédito' ? '' : 'hidden'}">
+              <label class="font-semibold block mb-1">Qual Cartão de Crédito?</label>
+              <select id="expCardId" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                ${state.cards.map(c => `<option value="${c.id}" ${tx && tx.cardId === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+              </select>
+            </div>
+            <div id="expStatusWrapper" class="${tx && tx.paymentMethod === 'Cartão de crédito' ? 'hidden' : ''}">
+              <label class="font-semibold block mb-1">Situação</label>
+              <select id="expStatus" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                <option value="paid" ${!tx || tx.status === 'paid' ? 'selected' : ''}>Já está paga (desconta do saldo)</option>
+                <option value="pending" ${tx && tx.status === 'pending' ? 'selected' : ''}>Pendente (a pagar)</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Observações (opcional)</label>
+              <input type="text" id="expNotes" value="${tx ? (tx.notes || '') : ''}" placeholder="Algum detalhe..." class="w-full px-3 py-2 rounded-xl border border-roseDust-200" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-roseDust-500 hover:bg-roseDust-600 text-white font-bold text-sm transition">Salvar Despesa</button>
+          </form>
+        `;
+      } else if (type === 'income') {
+        const tx = editId ? state.transactions.find(t => t.id === editId) : null;
+        title.textContent = tx ? 'Editar Receita' : 'Cadastrar Receita';
+        body.innerHTML = `
+          <form onsubmit="submitIncome(event, '${editId || ''}')" class="space-y-3 text-xs">
+            <div>
+              <label class="font-semibold block mb-1">Tipo de Receita</label>
+              <select id="incType" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                ${['Salário', 'Adiantamento salarial', 'Horas extras', 'Gratificações', 'Benefícios', 'Rendas extras', 'Outras receitas personalizadas'].map(tp => `<option value="${tp}" ${tx && tx.incomeType === tp ? 'selected' : ''}>${tp}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Descrição*</label>
+              <input type="text" id="incDesc" value="${tx ? tx.description : ''}" required placeholder="Ex: Salário mensal, Ensaio fotográfico..." class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Valor (R$)*</label>
+                <input type="number" step="0.01" min="0.01" id="incAmount" value="${tx ? tx.amount : ''}" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Data Prevista*</label>
+                <input type="date" id="incDate" value="${tx ? tx.date : today}" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Status</label>
+                <select id="incStatus" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  <option value="pending" ${!tx || tx.status === 'pending' ? 'selected' : ''}>Prevista (ainda não caiu)</option>
+                  <option value="paid" ${tx && tx.status === 'paid' ? 'selected' : ''}>Recebida (já entrou)</option>
+                </select>
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Recorrência</label>
+                <select id="incRecurring" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  <option value="no" ${!tx || !tx.isRecurring ? 'selected' : ''}>Receita única / variável</option>
+                  <option value="yes" ${tx && tx.isRecurring ? 'selected' : ''}>Mensal recorrente</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Salvar Receita</button>
+          </form>
+        `;
+      } else if (type === 'installment') {
+        title.textContent = 'Nova Compra Parcelada (Riachuelo / Cartão)';
+        body.innerHTML = `
+          <form onsubmit="submitInstallment(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="font-semibold block mb-1">Descrição da Compra*</label>
+              <input type="text" id="instDesc" required placeholder="Ex: Roupas Riachuelo, Celular..." class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Valor Total Final (R$)*</label>
+                <input type="number" step="0.01" min="0.01" id="instTotal" oninput="autoCalcInstallmentValue()" required placeholder="600,00" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Qtd. de Parcelas*</label>
+                <input type="number" min="2" max="48" id="instCount" oninput="autoCalcInstallmentValue()" required placeholder="6" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Valor de Cada Parcela (R$)*</label>
+                <input type="number" step="0.01" min="0.01" id="instEachVal" required placeholder="100,00" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Data 1ª Parcela*</label>
+                <input type="date" id="instFirstDate" value="${today}" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Instituição / Cartão</label>
+                <select id="instCardId" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  <option value="">Riachuelo / Carnê / Loja</option>
+                  ${state.cards.map(c => `<option value="${c.id}">Cartão ${c.name}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Frequência</label>
+                <select id="instFreq" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  <option value="monthly">Mensal</option>
+                  <option value="biweekly">Quinzenal (15 dias)</option>
+                  <option value="weekly">Semanal (7 dias)</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="font-semibold block mb-1">Possui juros?</label>
+                <select id="instInterest" class="w-full px-2.5 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  <option value="no">Sem juros</option>
+                  <option value="yes">Com juros</option>
+                </select>
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Parcelas s/ juros</label>
+                <input type="number" min="0" max="48" id="instFreeCount" placeholder="Ex: 3" class="w-full px-2.5 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Taxa (% a.m.)</label>
+                <input type="number" step="0.01" id="instRate" placeholder="0" class="w-full px-2.5 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-roseDust-500 text-white font-bold text-sm">Gerar Parcelas</button>
+          </form>
+        `;
+      } else if (type === 'recurring') {
+        title.textContent = 'Nova Despesa Mensal Recorrente';
+        body.innerHTML = `
+          <form onsubmit="submitRecurring(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="font-semibold block mb-1">Nome da Conta Fixa*</label>
+              <input type="text" id="recDesc" required placeholder="Ex: Academia, Internet, Streaming..." class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Valor Mensal (R$)*</label>
+                <input type="number" step="0.01" min="0.01" id="recAmount" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Dia do Vencimento*</label>
+                <input type="number" min="1" max="31" id="recDay" required value="10" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Data de Início*</label>
+                <input type="date" id="recStart" value="${today}" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Data de Término (opcional)</label>
+                <input type="date" id="recEnd" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Categoria</label>
+                <select id="recCat" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  ${state.categories.map(c => `<option value="${c}">${c}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Forma de Pagamento</label>
+                <select id="recPay" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                  <option value="Pix">Pix</option>
+                  <option value="Boleto">Boleto</option>
+                  <option value="Cartão de débito">Cartão de débito</option>
+                  <option value="Cartão de crédito">Cartão de crédito</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-roseDust-500 text-white font-bold text-sm">Salvar Conta Recorrente</button>
+          </form>
+        `;
+      } else if (type === 'card') {
+        const card = editId ? state.cards.find(c => c.id === editId) : null;
+        title.textContent = card ? 'Editar Cartão de Crédito' : 'Cadastrar Cartão de Crédito';
+        body.innerHTML = `
+          <form onsubmit="submitCard(event, '${editId || ''}')" class="space-y-3 text-xs">
+            <div>
+              <label class="font-semibold block mb-1">Nome do Cartão*</label>
+              <input type="text" id="cardName" value="${card ? card.name : ''}" required placeholder="Ex: Nubank, Inter, Riachuelo..." class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Limite Total (R$)*</label>
+                <input type="number" step="0.01" min="0" id="cardLimit" value="${card ? card.totalLimit : ''}" required placeholder="2500" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Limite Disponível (opcional)</label>
+                <input type="number" step="0.01" min="0" id="cardAvail" value="${card && card.manualAvailableLimit !== null ? card.manualAvailableLimit : ''}" placeholder="Automático se vazio" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Dia de Fechamento*</label>
+                <input type="number" min="1" max="31" id="cardClose" value="${card ? card.closingDay : 3}" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Dia de Vencimento*</label>
+                <input type="number" min="1" max="31" id="cardDue" value="${card ? card.dueDay : 10}" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-roseDust-500 text-white font-bold text-sm">Salvar Cartão</button>
+          </form>
+        `;
+      } else if (type === 'goal') {
+        title.textContent = 'Nova Meta de Economia / Reserva';
+        body.innerHTML = `
+          <form onsubmit="submitGoal(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="font-semibold block mb-1">Nome do Objetivo*</label>
+              <input type="text" id="goalName" required placeholder="Ex: Reserva de Emergência, Viagem..." class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-semibold block mb-1">Valor da Meta (R$)*</label>
+                <input type="number" step="0.01" min="1" id="goalTarget" required class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+              <div>
+                <label class="font-semibold block mb-1">Já Guardado (R$)</label>
+                <input type="number" step="0.01" min="0" id="goalCurrent" value="0" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+              </div>
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Prazo Desejado (opcional)</label>
+              <input type="date" id="goalDeadline" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-roseDust-500 text-white font-bold text-sm">Salvar Meta</button>
+          </form>
+        `;
+      } else if (type === 'budget') {
+        title.textContent = 'Definir Orçamento Mensal por Categoria';
+        body.innerHTML = `
+          <form onsubmit="submitBudget(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="font-semibold block mb-1">Categoria*</label>
+              <select id="budCat" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200 bg-white">
+                ${state.categories.map(c => `<option value="${c}">${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Limite Mensal de Gastos (R$)*</label>
+              <input type="number" step="0.01" min="1" id="budLimit" required placeholder="Ex: 250,00" class="w-full px-3 py-2.5 rounded-xl border border-roseDust-200" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-roseDust-500 text-white font-bold text-sm">Salvar Limite</button>
+          </form>
+        `;
+      }
+
+      modal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openEditTransaction(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      openModal(tx.kind === 'income' ? 'income' : 'expense', id);
+    }
+
+    function openEditCard(id) {
+      openModal('card', id);
+    }
+
+    function closeModal() {
+      document.getElementById('universalModal').classList.add('hidden');
+    }
+
+    function autoDetectCategory(text) {
+      const normalized = text.toLowerCase().trim();
+      for (const [category, keywords] of Object.entries(SMART_KEYWORDS)) {
+        if (state.categories.includes(category) && keywords.some(k => normalized.includes(k))) {
+          document.getElementById('expCat').value = category;
+          break;
+        }
+      }
+    }
+
+    function toggleCardField(payMethod) {
+      const isCredit = payMethod === 'Cartão de crédito';
+      document.getElementById('expCardWrapper').classList.toggle('hidden', !isCredit);
+      document.getElementById('expStatusWrapper').classList.toggle('hidden', isCredit);
+    }
+
+    function autoCalcInstallmentValue() {
+      const total = parseFloat(document.getElementById('instTotal').value);
+      const count = parseInt(document.getElementById('instCount').value, 10);
+      if (total > 0 && count >= 2) {
+        document.getElementById('instEachVal').value = (total / count).toFixed(2);
+      }
+    }
+
+    // =========================================================================
+    // 13. SALVAMENTO E MUTAÇÕES DE DADOS
+    // =========================================================================
+    function submitExpense(e, editId) {
+      e.preventDefault();
+      const description = document.getElementById('expDesc').value.trim();
+      const amount = parseFloat(document.getElementById('expAmount').value);
+      const date = document.getElementById('expDate').value;
+      const category = document.getElementById('expCat').value;
+      const paymentMethod = document.getElementById('expPay').value;
+      const notes = document.getElementById('expNotes').value.trim();
+
+      let cardId = '';
+      let invoiceMonth = '';
+      let status = document.getElementById('expStatus').value;
+
+      if (paymentMethod === 'Cartão de crédito') {
+        cardId = document.getElementById('expCardId').value;
+        const card = state.cards.find(c => c.id === cardId);
+        invoiceMonth = getInvoiceMonthForPurchase(date, card);
+        status = 'paid';
+      }
+
+      if (editId) {
+        const tx = state.transactions.find(t => t.id === editId);
+        if (tx) Object.assign(tx, { description, amount, date, category, paymentMethod, cardId, invoiceMonth, status, notes });
+      } else {
+        state.transactions.push({
+          id: 'tx_' + Date.now(),
+          kind: 'expense',
+          description, amount, date, category, status, paymentMethod, cardId, invoiceMonth, notes
+        });
+      }
+
+      saveState();
+      closeModal();
+      renderAll();
+    }
+
+    function submitIncome(e, editId) {
+      e.preventDefault();
+      const incomeType = document.getElementById('incType').value;
+      const description = document.getElementById('incDesc').value.trim();
+      const amount = parseFloat(document.getElementById('incAmount').value);
+      const date = document.getElementById('incDate').value;
+      const status = document.getElementById('incStatus').value;
+      const isRecurring = document.getElementById('incRecurring').value === 'yes';
+
+      if (editId) {
+        const tx = state.transactions.find(t => t.id === editId);
+        if (tx) Object.assign(tx, { incomeType, description, amount, date, status, isRecurring, effectiveDate: status === 'paid' ? date : '' });
+      } else {
+        state.transactions.push({
+          id: 'tx_' + Date.now(),
+          kind: 'income',
+          incomeType, description, amount, date,
+          effectiveDate: status === 'paid' ? date : '',
+          category: incomeType, isRecurring, status, paymentMethod: 'Pix', notes: ''
+        });
+      }
+
+      saveState();
+      closeModal();
+      renderAll();
+    }
+
+    function submitInstallment(e) {
+      e.preventDefault();
+      const description = document.getElementById('instDesc').value.trim();
+      const totalAmount = parseFloat(document.getElementById('instTotal').value);
+      const count = parseInt(document.getElementById('instCount').value, 10);
+      const eachValue = parseFloat(document.getElementById('instEachVal').value);
+      const firstDate = document.getElementById('instFirstDate').value;
+      const cardId = document.getElementById('instCardId').value;
+      const frequency = document.getElementById('instFreq').value;
+      const hasInterest = document.getElementById('instInterest').value === 'yes';
+      const interestFreeCount = parseInt(document.getElementById('instFreeCount').value, 10) || (hasInterest ? 0 : count);
+      const interestRate = parseFloat(document.getElementById('instRate').value) || 0;
+
+      const card = state.cards.find(c => c.id === cardId);
+      const installments = [];
+
+      for (let i = 0; i < count; i++) {
+        let due = firstDate;
+        if (frequency === 'monthly') due = addMonthsToDate(firstDate, i);
+        else if (frequency === 'biweekly') due = addDaysToDate(firstDate, i * 15);
+        else if (frequency === 'weekly') due = addDaysToDate(firstDate, i * 7);
+
+        installments.push({
+          number: i + 1,
+          dueDate: due,
+          amount: eachValue,
+          status: 'pending',
+          paidDate: ''
+        });
+      }
+
+      state.installmentPlans.push({
+        id: 'inst_' + Date.now(),
+        description,
+        storeOrCard: card ? `Cartão ${card.name}` : 'Riachuelo / Carnê / Loja',
+        cardId, totalAmount, installmentsCount: count, installmentValue: eachValue,
+        frequency, firstDate, hasInterest, interestRate, interestFreeCount,
+        installments
+      });
+
+      saveState();
+      closeModal();
+      renderAll();
+    }
+
+    function submitRecurring(e) {
+      e.preventDefault();
+      state.recurringRules.push({
+        id: 'rec_' + Date.now(),
+        description: document.getElementById('recDesc').value.trim(),
+        amount: parseFloat(document.getElementById('recAmount').value),
+        dayOfMonth: parseInt(document.getElementById('recDay').value, 10),
+        startDate: document.getElementById('recStart').value,
+        endDate: document.getElementById('recEnd').value || '',
+        category: document.getElementById('recCat').value,
+        paymentMethod: document.getElementById('recPay').value,
+        cardId: state.cards[0]?.id || ''
+      });
+      saveState();
+      closeModal();
+      renderAll();
+    }
+
+    function submitCard(e, editId) {
+      e.preventDefault();
+      const name = document.getElementById('cardName').value.trim();
+      const totalLimit = parseFloat(document.getElementById('cardLimit').value);
+      const availRaw = document.getElementById('cardAvail').value;
+      const manualAvailableLimit = availRaw !== '' ? parseFloat(availRaw) : null;
+      const closingDay = parseInt(document.getElementById('cardClose').value, 10);
+      const dueDay = parseInt(document.getElementById('cardDue').value, 10);
+
+      if (editId) {
+        const card = state.cards.find(c => c.id === editId);
+        if (card) Object.assign(card, { name, totalLimit, manualAvailableLimit, closingDay, dueDay });
+      } else {
+        state.cards.push({
+          id: 'card_' + Date.now(),
+          name, totalLimit, manualAvailableLimit, closingDay, dueDay, color: '#C4687F'
+        });
+      }
+      saveState();
+      closeModal();
+      renderAll();
+    }
+
+    function submitGoal(e) {
+      e.preventDefault();
+      state.goals.push({
+        id: 'goal_' + Date.now(),
+        name: document.getElementById('goalName').value.trim(),
+        targetAmount: parseFloat(document.getElementById('goalTarget').value),
+        currentAmount: parseFloat(document.getElementById('goalCurrent').value) || 0,
+        deadline: document.getElementById('goalDeadline').value || ''
+      });
+      saveState();
+      closeModal();
+      renderAll();
+    }
+
+    function addGoalDeposit(goalId) {
+      const valStr = prompt('Quanto deseja adicionar a esta reserva/meta (R$)?');
+      const val = parseFloat((valStr || '').replace(',', '.'));
+      if (!val || val <= 0) return;
+      const g = state.goals.find(item => item.id === goalId);
+      if (g) {
+        g.currentAmount = Number(g.currentAmount) + val;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function deleteGoal(id) {
+      if (!confirm('Remover esta meta?')) return;
+      state.goals = state.goals.filter(g => g.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function submitBudget(e) {
+      e.preventDefault();
+      const category = document.getElementById('budCat').value;
+      const limit = parseFloat(document.getElementById('budLimit').value);
+      const existing = state.budgets.find(b => b.category === category);
+      if (existing) existing.limit = limit;
+      else state.budgets.push({ category, limit });
+      saveState();
+      closeModal();
+      renderAll();
+    }
+
+    function deleteBudget(category) {
+      state.budgets = state.budgets.filter(b => b.category !== category);
+      saveState();
+      renderAll();
+    }
+
+    function toggleTxStatus(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      tx.status = tx.status === 'paid' ? 'pending' : 'paid';
+      if (tx.kind === 'income' && tx.status === 'paid') tx.effectiveDate = new Date().toISOString().slice(0, 10);
+      saveState();
+      renderAll();
+    }
+
+    function toggleInstallmentStatus(planId, number) {
+      const plan = state.installmentPlans.find(p => p.id === planId);
+      if (!plan) return;
+      const inst = plan.installments.find(i => i.number === number);
+      if (!inst) return;
+      inst.status = inst.status === 'paid' ? 'pending' : 'paid';
+      inst.paidDate = inst.status === 'paid' ? new Date().toISOString().slice(0, 10) : '';
+      saveState();
+      renderAll();
+    }
+
+    function payCardInvoice(cardId, ym, amount) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      if (state.transactions.some(t => t.type === 'card_payment' && t.cardId === cardId && t.invoiceMonth === ym)) return;
+
+      // Marca como pagas as parcelas desse cartão que caíram nessa fatura
+      state.installmentPlans.filter(p => p.cardId === cardId).forEach(plan => {
+        plan.installments.forEach(inst => {
+          if (getInvoiceMonthForPurchase(inst.dueDate, card) === ym) {
+            inst.status = 'paid';
+            inst.paidDate = new Date().toISOString().slice(0, 10);
+          }
+        });
+      });
+
+      state.transactions.push({
+        id: 'pay_inv_' + Date.now(),
+        kind: 'expense',
+        type: 'card_payment',
+        description: `Pagamento Fatura ${card.name} (${ym})`,
+        amount: Number(amount),
+        date: `${ym}-${String(card.dueDay).padStart(2, '0')}`,
+        category: 'Outros',
+        status: 'paid',
+        paymentMethod: 'Pix',
+        cardId,
+        invoiceMonth: ym,
+        notes: 'Quitação de fatura sem duplicar compras'
+      });
+
+      saveState();
+      renderAll();
+    }
+
+    function deleteTransaction(id) {
+      if (!confirm('Deseja realmente excluir este lançamento?')) return;
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function deleteInstallmentPlan(id) {
+      if (!confirm('Excluir este parcelamento completo?')) return;
+      state.installmentPlans = state.installmentPlans.filter(p => p.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function deleteRecurringRule(id) {
+      if (!confirm('Remover esta regra de despesa recorrente?')) return;
+      state.recurringRules = state.recurringRules.filter(r => r.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 14. CATEGORIAS (CRIAR, EDITAR, EXCLUIR), BACKUP E NUVEM SUPABASE
+    // =========================================================================
+    function renderSettings() {
+      document.getElementById('categoriesList').innerHTML = state.categories.map(cat => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-roseDust-100 text-roseDust-900 text-xs font-medium">
+          ${cat}
+          <button onclick="editCategory('${cat}')" class="text-roseDust-700/70 hover:text-roseDust-900" title="Renomear">✎</button>
+          <button onclick="removeCategory('${cat}')" class="text-roseDust-700/60 hover:text-rose-600 font-bold" title="Excluir">×</button>
+        </span>
+      `).join('');
+
+      document.getElementById('sbUrl').value = state.cloud?.url || '';
+      document.getElementById('sbKey').value = state.cloud?.key || '';
+      document.getElementById('sbEmail').value = state.cloud?.email || '';
+      if (state.cloud?.url && state.cloud?.key) {
+        document.getElementById('cloudStatusBadge').textContent = 'Configurado';
+      }
+    }
+
+    function addCategory(e) {
+      e.preventDefault();
+      const name = document.getElementById('newCategoryName').value.trim();
+      if (name && !state.categories.includes(name)) {
+        state.categories.push(name);
+        saveState();
+        document.getElementById('newCategoryName').value = '';
+        renderAll();
+      }
+    }
+
+    function editCategory(oldName) {
+      const newName = prompt('Novo nome para a categoria:', oldName);
+      if (!newName || !newName.trim() || newName.trim() === oldName) return;
+      const trimmed = newName.trim();
+      state.categories = state.categories.map(c => c === oldName ? trimmed : c);
+      state.transactions.forEach(t => { if (t.category === oldName) t.category = trimmed; });
+      state.recurringRules.forEach(r => { if (r.category === oldName) r.category = trimmed; });
+      state.budgets.forEach(b => { if (b.category === oldName) b.category = trimmed; });
+      saveState();
+      renderAll();
+    }
+
+    function removeCategory(name) {
+      if (!confirm(`Excluir a categoria "${name}"?`)) return;
+      state.categories = state.categories.filter(c => c !== name);
+      saveState();
+      renderAll();
+    }
+
+    function confirmClearDemoData() {
+      if (!confirm('Isso apagará todos os dados fictícios para você começar com seus dados reais. Continuar?')) return;
+      state = {
+        isDemo: false,
+        categories: [...DEFAULT_CATEGORIES],
+        cards: [
+          { id: 'card_nubank', name: 'Nubank', totalLimit: 0, manualAvailableLimit: null, closingDay: 3, dueDay: 10, color: '#820AD1' }
+        ],
+        transactions: [],
+        installmentPlans: [],
+        recurringRules: [],
+        goals: [],
+        budgets: [],
+        cloud: state.cloud || { url: '', key: '', email: '' }
+      };
+      saveState();
+      renderAll();
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `meu-dinheiro-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.transactions || !parsed.categories) throw new Error('Arquivo inválido');
+          state = parsed;
+          saveState();
+          renderAll();
+          alert('Backup restaurado com sucesso!');
+        } catch (err) {
+          alert('Erro ao ler o arquivo de backup.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function saveCloudConfig() {
+      state.cloud = {
+        url: document.getElementById('sbUrl').value.trim(),
+        key: document.getElementById('sbKey').value.trim(),
+        email: document.getElementById('sbEmail').value.trim()
+      };
+      saveState();
+      renderAll();
+      document.getElementById('cloudFeedback').textContent = 'Credenciais salvas localmente.';
+    }
+
+    function getSupabaseClient() {
+      const url = document.getElementById('sbUrl').value.trim();
+      const key = document.getElementById('sbKey').value.trim();
+      if (!url || !key || !window.supabase) return null;
+      return window.supabase.createClient(url, key);
+    }
+
+    async function cloudSignUp() {
+      const sb = getSupabaseClient();
+      const email = document.getElementById('sbEmail').value.trim();
+      const password = document.getElementById('sbPassword').value;
+      const fb = document.getElementById('cloudFeedback');
+      if (!sb || !email || !password) {
+        fb.textContent = 'Preencha URL, Chave Pública, E-mail e Senha.';
+        return;
+      }
+      const { error } = await sb.auth.signUp({ email, password });
+      fb.textContent = error ? `Erro ao criar conta: ${error.message}` : 'Conta criada! Verifique seu e-mail (se exigido pelo projeto) e clique em Enviar Dados.';
+    }
+
+    async function syncPushCloud() {
+      const sb = getSupabaseClient();
+      const email = document.getElementById('sbEmail').value.trim();
+      const password = document.getElementById('sbPassword').value;
+      const fb = document.getElementById('cloudFeedback');
+      if (!sb || !email || !password) {
+        fb.textContent = 'Informe URL, Chave, E-mail e Senha para sincronizar.';
+        return;
+      }
+      fb.textContent = 'Conectando e enviando dados...';
+      const { data: authData, error: authErr } = await sb.auth.signInWithPassword({ email, password });
+      if (authErr) {
+        fb.textContent = `Erro de login: ${authErr.message}`;
+        return;
+      }
+      const { error: dbErr } = await sb.from('meu_dinheiro_sync').upsert({
+        user_id: authData.user.id,
+        dados_json: state,
+        atualizado_em: new Date().toISOString()
+      });
+      fb.textContent = dbErr ? `Erro ao salvar na nuvem: ${dbErr.message}` : 'Dados enviados e sincronizados com sucesso na nuvem!';
+    }
+
+    async function syncPullCloud() {
+      const sb = getSupabaseClient();
+      const email = document.getElementById('sbEmail').value.trim();
+      const password = document.getElementById('sbPassword').value;
+      const fb = document.getElementById('cloudFeedback');
+      if (!sb || !email || !password) {
+        fb.textContent = 'Informe URL, Chave, E-mail e Senha para baixar da nuvem.';
+        return;
+      }
+      fb.textContent = 'Buscando dados na nuvem...';
+      const { data: authData, error: authErr } = await sb.auth.signInWithPassword({ email, password });
+      if (authErr) {
+        fb.textContent = `Erro de login: ${authErr.message}`;
+        return;
+      }
+      const { data, error: dbErr } = await sb.from('meu_dinheiro_sync').select('dados_json').eq('user_id', authData.user.id).single();
+      if (dbErr || !data?.dados_json) {
+        fb.textContent = dbErr ? `Erro ao buscar: ${dbErr.message}` : 'Nenhum backup encontrado na nuvem para esta conta.';
+        return;
+      }
+      state = data.dados_json;
+      saveState();
+      renderAll();
+      fb.textContent = 'Dados baixados da nuvem e restaurados neste aparelho!';
+    }
+
+    // =========================================================================
+    // 15. NAVEGAÇÃO
+    // =========================================================================
+    function switchTab(tabId) {
+      activeTab = tabId;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      renderAll();
+    }
+
+    function changeMonth(delta) {
+      currentYearMonth = addMonthsToDate(`${currentYearMonth}-01`, delta).slice(0, 7);
+      renderAll();
+    }
+
+    // Inicialização
+    renderAll();
+  </script>
+</body>
+</html>
