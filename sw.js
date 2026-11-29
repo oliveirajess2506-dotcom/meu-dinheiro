@@ -1,14 +1,12 @@
-const CACHE_NAME = 'meu-dinheiro-v3-cache-11';
+const CACHE_NAME = 'meu-dinheiro-v3-cache-12';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.json',
-  './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png'
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -119,8 +117,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: './icons/icon-192.png',
-      badge: './icons/icon-192.png',
+      icon: './icon-192.png',
+      badge: './icon-192.png',
       tag: payload.reminderKey || 'meu-dinheiro-bill-reminder',
       renotify: true,
       data: { tab: payload.tab || 'lancamentos', ym: payload.ym || '' }

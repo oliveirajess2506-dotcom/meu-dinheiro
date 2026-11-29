@@ -1,0 +1,57 @@
+{
+  "id": "./",
+  "name": "Meu Dinheiro — Gerenciador Financeiro Pessoal",
+  "short_name": "Meu Dinheiro",
+  "description": "Controle financeiro pessoal, cartões, parcelamentos, metas inteligentes e assistente financeiro.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FCF7F9",
+  "theme_color": "#C4687F",
+  "lang": "pt-BR",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nova Despesa",
+      "short_name": "Despesa",
+      "description": "Registrar uma despesa rapidamente",
+      "url": "./#new-expense",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Nova Receita",
+      "short_name": "Receita",
+      "description": "Registrar uma receita",
+      "url": "./#new-income",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Cartões & Faturas",
+      "short_name": "Cartões",
+      "description": "Ver faturas e limite disponível",
+      "url": "./#tab-cartoes",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
