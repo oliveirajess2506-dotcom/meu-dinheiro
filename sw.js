@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-dinheiro-v3-cache-10';
+const CACHE_NAME = 'meu-dinheiro-v3-cache-11';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -41,6 +41,22 @@ self.addEventListener('fetch', (event) => {
 
   // Never cache Supabase API or Edge Function calls
   if (url.hostname.includes('supabase.co')) {
+    return;
+  }
+
+  // HTML / navigation: network-first so updates appear immediately, with offline cache fallback
+  if (url.origin === self.location.origin && (request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/'))) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((c) => c || caches.match('./index.html')))
+    );
     return;
   }
 

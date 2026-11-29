@@ -1928,12 +1928,31 @@ body:not(.auth-locked) #authGate {
   font-size: 11.5px;
   font-weight: 700;
   line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profile-option-state {
   font-size: 9.5px;
   color: var(--text-muted);
   line-height: 1;
+}
+
+.auth-accounts-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: -6px;
+}
+
+.auth-account-counter {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .auth-profile-banner {
@@ -2211,17 +2230,29 @@ body:not(.auth-locked) #authGate {
 </head>
 <body class="auth-locked">
 
-  <!-- Tela de Login / Perfis Independentes (Jess, Rafa, Duda, Loide e Ingrid) -->
+  <!-- Tela de Login / Perfis Independentes (Até 10 Contas — expansível) -->
   <section id="authGate" class="auth-gate" aria-label="Acesso ao Meu Dinheiro">
     <div class="auth-card auth-card-wide">
       <div class="auth-head">
         <div class="brand-mark auth-logo" aria-hidden="true" data-icon="wallet" data-size="26"></div>
         <h2 class="auth-title">Meu Dinheiro</h2>
-        <p id="authSubtitle" class="auth-sub">Escolha seu perfil para acessar suas finanças privadas</p>
+        <p id="authSubtitle" class="auth-sub">Escolha seu perfil ou crie sua conta individual privada</p>
       </div>
 
-      <!-- Seletor dos 5 perfis por iniciais (sem fotos) -->
+      <!-- Seletor de perfis por iniciais (sem fotos) — até 10 contas -->
       <div id="profileSelectorGrid" class="profile-grid" role="radiogroup" aria-label="Perfis disponíveis"></div>
+
+      <!-- Barra de contagem de contas e botão para criar novo usuário -->
+      <div id="authAccountsBar" class="auth-accounts-bar">
+        <span id="authAccountCounter" class="auth-account-counter">5 de 10 contas</span>
+        <button type="button" id="btnNewProfileToggle" class="btn btn-soft btn-sm">
+          <span data-icon="plus" data-size="14"></span> <span id="btnNewProfileText">Criar nova conta</span>
+        </button>
+      </div>
+
+      <div id="authLimitNotice" class="alert-box alert-warning hidden" role="status">
+        <span><strong>Limite de 10 contas atingido.</strong> Não é possível criar novos cadastros no momento até que o limite seja aumentado.</span>
+      </div>
 
       <div id="authSelectedBanner" class="auth-profile-banner hidden">
         <span id="authSelectedAvatar" class="profile-avatar-sm">J</span>
@@ -2233,6 +2264,11 @@ body:not(.auth-locked) #authGate {
       </div>
 
       <form id="loginForm" class="form-stack" autocomplete="on">
+        <div id="registerDisplayNameWrap" class="field hidden">
+          <label for="registerDisplayName">Seu Nome (exibido no perfil)*</label>
+          <input type="text" id="registerDisplayName" class="input" maxlength="28" autocomplete="name" placeholder="Ex: Ana, Carlos, Bia..." />
+        </div>
+
         <div class="field">
           <label for="loginUser" id="loginUserLabel">Usuário</label>
           <input type="text" id="loginUser" class="input" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Digite seu usuário" />
@@ -3098,12 +3134,12 @@ body:not(.auth-locked) #authGate {
         </div>
       </div>
 
-      <!-- Sincronização na Nuvem com Supabase Auth + RLS (5 Contas Independentes) -->
+      <!-- Sincronização na Nuvem com Supabase Auth + RLS (Até 10 Contas Independentes) -->
       <div class="card form-stack">
         <div class="card-header" style="margin-bottom:0;">
           <div>
             <h2 class="card-title"><span data-icon="cloud" class="text-primary"></span> Sincronização na Nuvem — Supabase Auth + RLS</h2>
-            <p class="card-subtitle">Cada usuária (Jess, Rafa, Duda, Loide e Ingrid) cria sua própria conta privada com e-mail e senha no Supabase. A URL e a Chave do projeto ficam compartilhadas no aparelho, mas os dados são 100% isolados por <code>auth.uid()</code>.</p>
+            <p class="card-subtitle">Cada usuário (até 10 contas independentes, expansível) cria sua própria conta privada com e-mail e senha no Supabase. A URL e a Chave do projeto ficam compartilhadas no aparelho, mas os dados são 100% isolados por <code>auth.uid()</code>.</p>
           </div>
           <span id="cloudStatusBadge" class="badge badge-neutral">Modo Local</span>
         </div>
@@ -3266,8 +3302,17 @@ body:not(.auth-locked) #authGate {
   const PROFILE_PREFS_PREFIX = 'meu_dinheiro_prefs_v4_';
   const PREFS_KEY = 'meu_dinheiro_prefs_v3';
   const AUTH_PROFILES_KEY = 'meu_dinheiro_auth_profiles_v4';
+  const CUSTOM_PROFILES_KEY = 'meu_dinheiro_custom_profiles_v5';
   const CLOUD_PROJECT_KEY = 'meu_dinheiro_cloud_project_v4';
 
+  // Limite inicial configurável de contas (pronto para ampliação futura alterando este valor + meu_dinheiro_app_config no Supabase)
+  const DEFAULT_MAX_USERS = 10;
+
+  const EXTRA_PROFILE_COLORS = [
+    '#E11D48', '#0891B2', '#8F3F54', '#65A30D', '#9333EA', '#0F766E', '#EA580C', '#4F46E5'
+  ];
+
+  // Perfis iniciais preservados sem alterações destrutivas (Jess mantém login legado intacto)
   const PROFILES = [
     {
       id: 'jess',
@@ -3320,10 +3365,18 @@ body:not(.auth-locked) #authGate {
     '#E11D48', '#0891B2', '#8F3F54', '#65A30D', '#9333EA', '#64748B'
   ];
 
-  const SUPABASE_SCHEMA_SQL = `-- Cole e execute no SQL Editor do seu projeto Supabase (Multi-Perfil + Push + RLS)
+  const SUPABASE_SCHEMA_SQL = `-- Cole e execute no SQL Editor do seu projeto Supabase (Até 10 Contas Escalável + Push + RLS)
+create table if not exists public.meu_dinheiro_app_config (
+  id integer primary key default 1 check (id = 1),
+  max_users integer not null default 10 check (max_users >= 1),
+  atualizado_em timestamptz not null default now()
+);
+
+insert into public.meu_dinheiro_app_config (id, max_users) values (1, 10) on conflict (id) do nothing;
+
 create table if not exists public.meu_dinheiro_profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  profile_key text not null check (profile_key in ('jess', 'rafa', 'duda', 'loide', 'ingrid')),
+  profile_key text not null,
   display_name text not null,
   initials text not null,
   color text not null default '#C4687F',
@@ -3331,11 +3384,14 @@ create table if not exists public.meu_dinheiro_profiles (
   criado_em timestamptz not null default now()
 );
 
+alter table public.meu_dinheiro_profiles drop constraint if exists meu_dinheiro_profiles_profile_key_check;
+alter table public.meu_dinheiro_profiles add constraint meu_dinheiro_profiles_profile_key_check check (profile_key ~ '^[a-z0-9_-]{2,40}$');
+
 create table if not exists public.meu_dinheiro_sync (
   user_id uuid primary key references auth.users (id) on delete cascade,
   profile_key text,
   dados_json jsonb not null default '{}'::jsonb,
-  schema_version integer not null default 5,
+  schema_version integer not null default 6,
   atualizado_em timestamptz not null default now(),
   criado_em timestamptz not null default now()
 );
@@ -3343,7 +3399,7 @@ create table if not exists public.meu_dinheiro_sync (
 create table if not exists public.meu_dinheiro_push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  profile_key text not null check (profile_key in ('jess', 'rafa', 'duda', 'loide', 'ingrid')),
+  profile_key text not null,
   endpoint text not null,
   p256dh text not null,
   auth_secret text not null,
@@ -3358,6 +3414,9 @@ create table if not exists public.meu_dinheiro_push_subscriptions (
   unique (user_id, endpoint)
 );
 
+alter table public.meu_dinheiro_push_subscriptions drop constraint if exists meu_dinheiro_push_subscriptions_profile_key_check;
+alter table public.meu_dinheiro_push_subscriptions add constraint meu_dinheiro_push_subscriptions_profile_key_check check (profile_key ~ '^[a-z0-9_-]{2,40}$');
+
 create table if not exists public.meu_dinheiro_notification_log (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -3370,10 +3429,14 @@ create table if not exists public.meu_dinheiro_notification_log (
 );
 
 alter table public.meu_dinheiro_sync add column if not exists profile_key text;
+alter table public.meu_dinheiro_app_config enable row level security;
 alter table public.meu_dinheiro_profiles enable row level security;
 alter table public.meu_dinheiro_sync enable row level security;
 alter table public.meu_dinheiro_push_subscriptions enable row level security;
 alter table public.meu_dinheiro_notification_log enable row level security;
+
+drop policy if exists "Config somente leitura autenticados" on public.meu_dinheiro_app_config;
+create policy "Config somente leitura autenticados" on public.meu_dinheiro_app_config for select to authenticated using (true);
 
 drop policy if exists "Perfil le apenas o proprio registro" on public.meu_dinheiro_profiles;
 drop policy if exists "Perfil insere apenas o proprio registro" on public.meu_dinheiro_profiles;
@@ -3417,6 +3480,24 @@ begin
 end;
 $$;
 
+create or replace function public.enforce_meu_dinheiro_user_limit()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_limit integer;
+  v_count integer;
+begin
+  select coalesce(max_users, 10) into v_limit from public.meu_dinheiro_app_config where id = 1;
+  if v_limit is null then v_limit := 10; end if;
+  select count(*) into v_count from public.meu_dinheiro_profiles;
+  if v_count >= v_limit then
+    raise exception 'Limite máximo de % contas atingido. Aumente max_users em meu_dinheiro_app_config para permitir novos cadastros.', v_limit;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_meu_dinheiro_user_limit on public.meu_dinheiro_profiles;
+create trigger trg_meu_dinheiro_user_limit before insert on public.meu_dinheiro_profiles for each row execute function public.enforce_meu_dinheiro_user_limit();
 drop trigger if exists trg_meu_dinheiro_profiles_updated_at on public.meu_dinheiro_profiles;
 create trigger trg_meu_dinheiro_profiles_updated_at before update on public.meu_dinheiro_profiles for each row execute function public.set_meu_dinheiro_updated_at();
 drop trigger if exists trg_meu_dinheiro_updated_at on public.meu_dinheiro_sync;
@@ -3424,10 +3505,12 @@ create trigger trg_meu_dinheiro_updated_at before update on public.meu_dinheiro_
 drop trigger if exists trg_meu_dinheiro_push_updated_at on public.meu_dinheiro_push_subscriptions;
 create trigger trg_meu_dinheiro_push_updated_at before update on public.meu_dinheiro_push_subscriptions for each row execute function public.set_meu_dinheiro_updated_at();
 
+revoke all on public.meu_dinheiro_app_config from anon;
 revoke all on public.meu_dinheiro_profiles from anon;
 revoke all on public.meu_dinheiro_sync from anon;
 revoke all on public.meu_dinheiro_push_subscriptions from anon;
 revoke all on public.meu_dinheiro_notification_log from anon;
+grant select on public.meu_dinheiro_app_config to authenticated;
 grant select, insert, update, delete on public.meu_dinheiro_profiles to authenticated;
 grant select, insert, update, delete on public.meu_dinheiro_sync to authenticated;
 grant select, insert, update, delete on public.meu_dinheiro_push_subscriptions to authenticated;
@@ -3671,8 +3754,84 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     return Boolean(card && (card.cardType === 'debit' || card.cardType === 'both'));
   }
 
+  function getMaxUsers() {
+    return DEFAULT_MAX_USERS;
+  }
+
+  function computeInitials(name) {
+    const clean = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return 'U';
+    const parts = clean.split(' ').filter(Boolean);
+    if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function loadCustomProfiles() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_PROFILES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const baseIds = new Set(PROFILES.map((p) => p.id));
+          return parsed
+            .filter((p) => p && typeof p.id === 'string' && !baseIds.has(p.id) && String(p.name || '').trim())
+            .map((p, idx) => ({
+              id: p.id,
+              name: String(p.name).trim(),
+              initials: p.initials || computeInitials(p.name),
+              color: p.color || EXTRA_PROFILE_COLORS[idx % EXTRA_PROFILE_COLORS.length],
+              defaultUsername: p.defaultUsername || '',
+              legacyHash: '',
+              isCustom: true,
+              createdAt: p.createdAt || ''
+            }));
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function saveCustomProfiles(list) {
+    localStorage.setItem(CUSTOM_PROFILES_KEY, JSON.stringify(list));
+  }
+
+  function getAllProfiles() {
+    return [...PROFILES, ...loadCustomProfiles()];
+  }
+
   function getProfileById(id) {
-    return PROFILES.find((p) => p.id === id) || PROFILES[0];
+    const all = getAllProfiles();
+    return all.find((p) => p.id === id) || all[0];
+  }
+
+  function generateUniqueProfileId(displayName) {
+    const existingIds = new Set(getAllProfiles().map((p) => p.id));
+    const slug = String(displayName || 'user')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 18) || 'user';
+    let candidate = `usr_${slug}`;
+    let counter = 2;
+    while (existingIds.has(candidate)) {
+      candidate = `usr_${slug}_${counter}`;
+      counter++;
+    }
+    return candidate;
+  }
+
+  function isUsernameTaken(username, excludeProfileId = null) {
+    const clean = String(username || '').trim().toLowerCase();
+    if (!clean) return false;
+    const all = getAllProfiles();
+    return all.some((p) => {
+      if (excludeProfileId && p.id === excludeProfileId) return false;
+      const rec = getProfileAuthRecord(p.id);
+      if (rec && String(rec.username || '').trim().toLowerCase() === clean) return true;
+      return false;
+    });
   }
 
   function getSharedCloudProject() {
@@ -8026,7 +8185,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
   async function upsertCloudProfileMetadata(client, userId, profileId) {
     const prof = getProfileById(profileId);
     try {
-      await client.from('meu_dinheiro_profiles').upsert(
+      const { error } = await client.from('meu_dinheiro_profiles').upsert(
         {
           user_id: userId,
           profile_key: prof.id,
@@ -8037,8 +8196,9 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
         },
         { onConflict: 'user_id' }
       );
-    } catch (_) {
-      // Compatibilidade caso o banco ainda utilize apenas a tabela meu_dinheiro_sync
+      return { error: error || null };
+    } catch (err) {
+      return { error: err || null };
     }
   }
 
@@ -8066,7 +8226,11 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     state.cloud = { ...state.cloud, url, key, email };
     saveState();
     if (data?.user?.id && data?.session) {
-      await upsertCloudProfileMetadata(client, data.user.id, activeProfileId);
+      const { error: metaErr } = await upsertCloudProfileMetadata(client, data.user.id, activeProfileId);
+      if (metaErr && String(metaErr.message || '').toLowerCase().includes('limite')) {
+        fb.textContent = metaErr.message;
+        return;
+      }
     }
     fb.textContent = `Conta de ${prof.name} criada! Confirme o e-mail (se o projeto exigir) e clique em Enviar para Nuvem.`;
   }
@@ -8087,13 +8251,18 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
       return;
     }
     const nowIso = new Date().toISOString();
-    await upsertCloudProfileMetadata(client, authData.user.id, activeProfileId);
+    const { error: metaErr } = await upsertCloudProfileMetadata(client, authData.user.id, activeProfileId);
+    if (metaErr && String(metaErr.message || '').toLowerCase().includes('limite')) {
+      fb.textContent = metaErr.message;
+      showToast(metaErr.message);
+      return;
+    }
     let { error: dbErr } = await client.from('meu_dinheiro_sync').upsert(
       {
         user_id: authData.user.id,
         profile_key: activeProfileId,
         dados_json: getSyncPayloadWithoutCredentials(),
-        schema_version: 5,
+        schema_version: 6,
         atualizado_em: nowIso
       },
       { onConflict: 'user_id' }
@@ -9627,10 +9796,14 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
         showToast('Senha atual incorreta.');
         return;
       }
-      const newHash = await computeProfileHash(prof.id, newUser, newPass);
-      saveProfileAuthRecord(prof.id, { username: newUser, hash: newHash, configured: true });
+      if (isUsernameTaken(newUser, prof.id)) {
+        showToast('Este nome de usuário já está em uso por outra conta.');
+        return;
+      }
+      const pwdRec = await createPasswordRecord(prof.id, newUser, newPass);
+      saveProfileAuthRecord(prof.id, pwdRec);
       const remember = Boolean(localStorage.getItem(AUTH_SESSION_KEY));
-      persistAuthSession(prof.id, newHash, remember);
+      persistAuthSession(prof.id, pwdRec.hash, remember);
       updateProfileUI();
       closeModal();
       showToast(`Usuário e senha de ${prof.name} atualizados com sucesso!`);
@@ -10293,7 +10466,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
           const prof = getProfileById(activeProfileId);
           openConfirmDialog({
             title: `Zerar dados de ${prof.name}`,
-            message: `Isso apagará apenas os lançamentos, cartões, parcelas e metas do perfil ${prof.name}. Os outros 4 perfis não serão afetados. Deseja continuar?`,
+            message: `Isso apagará apenas os lançamentos, cartões, parcelas e metas do perfil ${prof.name}. Os demais perfis não serão afetados. Deseja continuar?`,
             confirmLabel: `Apagar dados de ${prof.name}`,
             danger: true,
             onConfirm: () => {
@@ -10561,6 +10734,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
   let appBooted = false;
   let selectedAuthProfileId = 'jess';
   let authCloudMode = false;
+  let authCreateMode = false;
   let failedLoginAttempts = 0;
   let loginLockedUntil = 0;
 
@@ -10650,12 +10824,65 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
 
   function saveProfileAuthRecord(profileId, record) {
     const all = loadAllProfileAuthRecords();
-    all[profileId] = { username: record.username, hash: record.hash, configured: true };
+    all[profileId] = {
+      username: record.username,
+      hash: record.hash,
+      salt: record.salt || '',
+      algo: record.algo || 'sha256-v4',
+      iterations: record.iterations || 0,
+      configured: true
+    };
     localStorage.setItem(AUTH_PROFILES_KEY, JSON.stringify(all));
+  }
+
+  function generateRandomHexSalt(byteLen = 16) {
+    const arr = new Uint8Array(byteLen);
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < byteLen; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
   async function computeProfileHash(profileId, user, pass) {
     return sha256Hex(`${AUTH_SALT_V4}:${profileId}:${user.trim().toLowerCase()}:${pass}`);
+  }
+
+  async function derivePbkdf2Hex(secret, saltHex, iterations = 100000) {
+    const enc = new TextEncoder();
+    const keyMaterial = await window.crypto.subtle.importKey(
+      'raw',
+      enc.encode(secret),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveBits']
+    );
+    const derived = await window.crypto.subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: enc.encode(saltHex),
+        iterations,
+        hash: 'SHA-256'
+      },
+      keyMaterial,
+      256
+    );
+    return Array.from(new Uint8Array(derived)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function createPasswordRecord(profileId, user, pass) {
+    const cleanUser = String(user || '').trim().toLowerCase();
+    if (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.deriveBits === 'function') {
+      try {
+        const salt = generateRandomHexSalt(16);
+        const iterations = 100000;
+        const hash = await derivePbkdf2Hex(`${profileId}:${cleanUser}:${pass}`, salt, iterations);
+        return { username: cleanUser, hash, salt, algo: 'pbkdf2-sha256', iterations, configured: true };
+      } catch (_) {}
+    }
+    const hash = await computeProfileHash(profileId, cleanUser, pass);
+    return { username: cleanUser, hash, salt: '', algo: 'sha256-v4', iterations: 0, configured: true };
   }
 
   async function verifyProfilePassword(profileId, user, pass) {
@@ -10665,6 +10892,20 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     if (rec.isLegacy) {
       const legacyDigest = await sha256Hex(`${AUTH_SALT}:${cleanUser}:${pass}`);
       return legacyDigest === rec.hash;
+    }
+    if (rec.username && cleanUser !== String(rec.username).trim().toLowerCase()) {
+      return false;
+    }
+    if (rec.algo === 'pbkdf2-sha256' && rec.salt) {
+      if (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.deriveBits === 'function') {
+        try {
+          const derived = await derivePbkdf2Hex(`${profileId}:${cleanUser}:${pass}`, rec.salt, rec.iterations || 100000);
+          return derived === rec.hash;
+        } catch (_) {
+          return false;
+        }
+      }
+      return false;
     }
     const v4Digest = await computeProfileHash(profileId, cleanUser, pass);
     return v4Digest === rec.hash;
@@ -10686,7 +10927,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
       const raw = localStorage.getItem(AUTH_SESSION_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.profileId && PROFILES.some((p) => p.id === parsed.profileId)) {
+        if (parsed && parsed.profileId && getAllProfiles().some((p) => p.id === parsed.profileId)) {
           const rec = getProfileAuthRecord(parsed.profileId);
           if (parsed.token === 'cloud_session' || (rec && parsed.token === rec.hash)) {
             return parsed.profileId;
@@ -10707,24 +10948,61 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
   function renderAuthProfileSelector() {
     const grid = document.getElementById('profileSelectorGrid');
     if (!grid) return;
-    grid.innerHTML = PROFILES.map((p) => {
+    const allProfiles = getAllProfiles();
+    const maxUsers = getMaxUsers();
+    const remainingSlots = Math.max(0, maxUsers - allProfiles.length);
+    const limitReached = remainingSlots === 0;
+
+    if (limitReached && authCreateMode) {
+      authCreateMode = false;
+    }
+    if (!allProfiles.some((p) => p.id === selectedAuthProfileId)) {
+      selectedAuthProfileId = allProfiles[0].id;
+    }
+
+    grid.innerHTML = allProfiles.map((p) => {
       const rec = getProfileAuthRecord(p.id);
-      const isActive = p.id === selectedAuthProfileId;
+      const isActive = !authCreateMode && p.id === selectedAuthProfileId;
       return `
         <button type="button" class="profile-option ${isActive ? 'active' : ''}" data-select-profile="${esc(p.id)}" role="radio" aria-checked="${isActive ? 'true' : 'false'}">
           <span class="profile-avatar" style="background:${esc(p.color)};">${esc(p.initials)}</span>
-          <span class="profile-option-name">${esc(p.name)}</span>
+          <span class="profile-option-name" title="${esc(p.name)}">${esc(p.name)}</span>
           <span class="profile-option-state">${rec ? 'Ativo' : '1º acesso'}</span>
         </button>
       `;
     }).join('');
+
+    const counterEl = document.getElementById('authAccountCounter');
+    const newBtn = document.getElementById('btnNewProfileToggle');
+    const newBtnText = document.getElementById('btnNewProfileText');
+    const limitNotice = document.getElementById('authLimitNotice');
+
+    if (counterEl) {
+      counterEl.textContent = limitReached
+        ? `${allProfiles.length} de ${maxUsers} contas • Limite atingido`
+        : `${allProfiles.length} de ${maxUsers} contas • ${remainingSlots} vaga${remainingSlots === 1 ? '' : 's'}`;
+    }
+    if (limitNotice) {
+      limitNotice.classList.toggle('hidden', !limitReached);
+      if (limitReached) {
+        limitNotice.innerHTML = `<span><strong>Limite de ${maxUsers} contas atingido.</strong> Não é possível cadastrar novos usuários no momento até que o limite seja aumentado.</span>`;
+      }
+    }
+    if (newBtn) {
+      newBtn.disabled = limitReached && !authCreateMode;
+      newBtn.classList.toggle('hidden', limitReached && !authCreateMode);
+      if (newBtnText) {
+        newBtnText.textContent = authCreateMode ? 'Cancelar cadastro' : 'Criar nova conta';
+      }
+    }
+
     syncAuthFormForSelectedProfile();
   }
 
   function syncAuthFormForSelectedProfile() {
     const prof = getProfileById(selectedAuthProfileId);
     const rec = getProfileAuthRecord(prof.id);
-    const isFirstSetup = !rec && !authCloudMode;
+    const isFirstSetup = !rec && !authCloudMode && !authCreateMode;
 
     const banner = document.getElementById('authSelectedBanner');
     const avatarEl = document.getElementById('authSelectedAvatar');
@@ -10732,13 +11010,8 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     const hintEl = document.getElementById('authSelectedHint');
     const badgeEl = document.getElementById('authSelectedBadge');
 
-    if (banner) banner.classList.remove('hidden');
-    if (avatarEl) {
-      avatarEl.textContent = prof.initials;
-      avatarEl.style.background = prof.color;
-    }
-    if (nameEl) nameEl.textContent = prof.name;
-
+    const regNameWrap = document.getElementById('registerDisplayNameWrap');
+    const regNameInput = document.getElementById('registerDisplayName');
     const userLabel = document.getElementById('loginUserLabel');
     const userInput = document.getElementById('loginUser');
     const passLabel = document.getElementById('loginPassLabel');
@@ -10755,7 +11028,52 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     if (confirmInput) confirmInput.value = '';
 
     const sharedCloud = getSharedCloudProject();
-    if (cloudWrap) cloudWrap.classList.toggle('hidden', !(sharedCloud.url && sharedCloud.key));
+    if (cloudWrap) cloudWrap.classList.toggle('hidden', authCreateMode || !(sharedCloud.url && sharedCloud.key));
+
+    if (authCreateMode) {
+      const nextColor = EXTRA_PROFILE_COLORS[loadCustomProfiles().length % EXTRA_PROFILE_COLORS.length];
+      if (banner) banner.classList.remove('hidden');
+      if (avatarEl) {
+        avatarEl.textContent = '+';
+        avatarEl.style.background = nextColor;
+      }
+      if (nameEl) nameEl.textContent = 'Nova Conta Individual';
+      if (hintEl) hintEl.textContent = 'Conta 100% privada e vazia, com todas as funcionalidades do app';
+      if (badgeEl) {
+        badgeEl.textContent = `${getAllProfiles().length + 1}/${getMaxUsers()}`;
+        badgeEl.className = 'badge badge-credit';
+      }
+      if (regNameWrap) regNameWrap.classList.remove('hidden');
+      if (regNameInput) {
+        regNameInput.required = true;
+        regNameInput.value = '';
+      }
+      if (userLabel) userLabel.textContent = 'Escolha seu Nome de Usuário*';
+      if (userInput) {
+        userInput.type = 'text';
+        userInput.placeholder = 'Ex: ana, carlos, bia...';
+        userInput.value = '';
+        userInput.dataset.manualEdit = '';
+      }
+      if (passLabel) passLabel.textContent = 'Crie sua Senha (mín. 4 caracteres)*';
+      if (confirmWrap) confirmWrap.classList.remove('hidden');
+      if (confirmInput) confirmInput.required = true;
+      if (submitText) submitText.textContent = 'Criar conta e entrar';
+      return;
+    }
+
+    if (regNameWrap) regNameWrap.classList.add('hidden');
+    if (regNameInput) {
+      regNameInput.required = false;
+      regNameInput.value = '';
+    }
+
+    if (banner) banner.classList.remove('hidden');
+    if (avatarEl) {
+      avatarEl.textContent = prof.initials;
+      avatarEl.style.background = prof.color;
+    }
+    if (nameEl) nameEl.textContent = prof.name;
 
     if (authCloudMode) {
       if (hintEl) hintEl.textContent = 'Entre com seu e-mail e senha cadastrados no Supabase';
@@ -10837,11 +11155,12 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     sessionStorage.removeItem(LEGACY_AUTH_SESSION_KEY);
     selectedAuthProfileId = activeProfileId;
     authCloudMode = false;
+    authCreateMode = false;
     document.body.classList.add('auth-locked');
     renderAuthProfileSelector();
     hydrateIcons(document.getElementById('authGate'));
     if (showMessage) showToast('Sessão encerrada. Escolha um perfil para entrar.');
-    setTimeout(() => document.getElementById('loginUser')?.focus(), 80);
+    document.getElementById('loginUser')?.focus();
   }
 
   function initAuthGate() {
@@ -10856,6 +11175,9 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     const errEl = document.getElementById('loginError');
     const cardEl = document.querySelector('#authGate .auth-card');
     const cloudToggleBtn = document.getElementById('btnToggleCloudLogin');
+    const newProfileBtn = document.getElementById('btnNewProfileToggle');
+    const regNameInput = document.getElementById('registerDisplayName');
+    const loginUserInput = document.getElementById('loginUser');
 
     if (grid) {
       grid.addEventListener('click', (e) => {
@@ -10863,16 +11185,55 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
         if (!opt) return;
         selectedAuthProfileId = opt.dataset.selectProfile;
         authCloudMode = false;
+        authCreateMode = false;
         renderAuthProfileSelector();
-        setTimeout(() => document.getElementById('loginUser')?.focus(), 50);
+        document.getElementById('loginUser')?.focus();
+      });
+    }
+
+    if (newProfileBtn) {
+      newProfileBtn.addEventListener('click', () => {
+        if (!authCreateMode && getAllProfiles().length >= getMaxUsers()) {
+          renderAuthProfileSelector();
+          showAuthError(`Limite de ${getMaxUsers()} contas atingido. Não é possível criar novos cadastros até que o limite seja aumentado.`);
+          return;
+        }
+        authCreateMode = !authCreateMode;
+        authCloudMode = false;
+        renderAuthProfileSelector();
+        hydrateIcons(document.getElementById('authGate'));
+        if (authCreateMode) document.getElementById('registerDisplayName')?.focus();
+        else document.getElementById('loginUser')?.focus();
+      });
+    }
+
+    if (regNameInput && loginUserInput) {
+      loginUserInput.addEventListener('input', () => {
+        if (authCreateMode) loginUserInput.dataset.manualEdit = '1';
+      });
+      regNameInput.addEventListener('input', () => {
+        if (!authCreateMode) return;
+        const val = regNameInput.value.trim();
+        const avatarEl = document.getElementById('authSelectedAvatar');
+        if (avatarEl) avatarEl.textContent = val ? computeInitials(val) : '+';
+        if (!loginUserInput.dataset.manualEdit) {
+          const suggested = val
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '')
+            .slice(0, 18);
+          loginUserInput.value = suggested;
+        }
       });
     }
 
     if (cloudToggleBtn) {
       cloudToggleBtn.addEventListener('click', () => {
+        authCreateMode = false;
         authCloudMode = !authCloudMode;
         syncAuthFormForSelectedProfile();
-        setTimeout(() => document.getElementById('loginUser')?.focus(), 50);
+        document.getElementById('loginUser')?.focus();
       });
     }
 
@@ -10904,11 +11265,79 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
           return;
         }
 
-        const prof = getProfileById(selectedAuthProfileId);
-        const rec = getProfileAuthRecord(prof.id);
         const user = (document.getElementById('loginUser').value || '').trim().toLowerCase();
         const pass = passInput.value || '';
         const remember = Boolean(document.getElementById('loginRemember')?.checked);
+
+        // Fluxo 0: Cadastro de nova conta individual (vagas 6 a 10 — expansível via DEFAULT_MAX_USERS)
+        if (authCreateMode) {
+          const allNow = getAllProfiles();
+          const maxUsers = getMaxUsers();
+          if (allNow.length >= maxUsers) {
+            authCreateMode = false;
+            renderAuthProfileSelector();
+            showAuthError(`Limite de ${maxUsers} contas atingido. Não é possível cadastrar novos usuários até que o limite seja aumentado.`);
+            return;
+          }
+
+          const displayName = (document.getElementById('registerDisplayName')?.value || '').trim().replace(/\s+/g, ' ');
+          const confirmPass = document.getElementById('loginPassConfirm')?.value || '';
+
+          if (displayName.length < 2) {
+            showAuthError('Informe um nome com pelo menos 2 caracteres.');
+            return;
+          }
+          if (user.length < 2 || !/^[a-z0-9._-]+$/.test(user)) {
+            showAuthError('Escolha um nome de usuário válido (mín. 2 caracteres, apenas letras, números, ponto, traço ou sublinhado).');
+            return;
+          }
+          if (isUsernameTaken(user)) {
+            showAuthError('Este nome de usuário já está em uso por outra conta. Escolha outro.');
+            return;
+          }
+          if (pass.length < 4) {
+            showAuthError('Crie uma senha com pelo menos 4 caracteres.');
+            return;
+          }
+          if (pass !== confirmPass) {
+            showAuthError('A confirmação da senha não confere. Digite novamente.');
+            return;
+          }
+
+          const customList = loadCustomProfiles();
+          const newProfile = {
+            id: generateUniqueProfileId(displayName),
+            name: displayName,
+            initials: computeInitials(displayName),
+            color: EXTRA_PROFILE_COLORS[customList.length % EXTRA_PROFILE_COLORS.length],
+            defaultUsername: user,
+            legacyHash: '',
+            isCustom: true,
+            createdAt: new Date().toISOString()
+          };
+
+          customList.push(newProfile);
+          saveCustomProfiles(customList);
+
+          const pwdRec = await createPasswordRecord(newProfile.id, user, pass);
+          saveProfileAuthRecord(newProfile.id, pwdRec);
+
+          // Garante estado financeiro 100% vazio e isolado para o novo usuário
+          localStorage.setItem(PROFILE_DB_PREFIX + newProfile.id, JSON.stringify(getCleanProfileState()));
+
+          persistAuthSession(newProfile.id, pwdRec.hash, remember);
+          selectedAuthProfileId = newProfile.id;
+          authCreateMode = false;
+          failedLoginAttempts = 0;
+          errEl.classList.add('hidden');
+          passInput.value = '';
+          unlockApp(newProfile.id);
+          showToast(`Conta de ${newProfile.name} criada com sucesso! Seus dados começam zerados e 100% privados.`);
+          return;
+        }
+
+        const prof = getProfileById(selectedAuthProfileId);
+        const rec = getProfileAuthRecord(prof.id);
 
         // Fluxo A: Login direto via Supabase Auth (Nuvem)
         if (authCloudMode) {
@@ -10954,6 +11383,10 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
             showAuthError('Escolha um nome de usuário com pelo menos 2 caracteres.');
             return;
           }
+          if (isUsernameTaken(user, prof.id)) {
+            showAuthError('Este nome de usuário já está em uso por outra conta. Escolha outro.');
+            return;
+          }
           if (pass.length < 4) {
             showAuthError('Crie uma senha com pelo menos 4 caracteres.');
             return;
@@ -10962,9 +11395,9 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
             showAuthError('A confirmação da senha não confere. Digite novamente.');
             return;
           }
-          const hash = await computeProfileHash(prof.id, user, pass);
-          saveProfileAuthRecord(prof.id, { username: user, hash, configured: true });
-          persistAuthSession(prof.id, hash, remember);
+          const pwdRec = await createPasswordRecord(prof.id, user, pass);
+          saveProfileAuthRecord(prof.id, pwdRec);
+          persistAuthSession(prof.id, pwdRec.hash, remember);
           failedLoginAttempts = 0;
           errEl.classList.add('hidden');
           passInput.value = '';
@@ -10973,7 +11406,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
           return;
         }
 
-        // Fluxo C: Login normal de perfil já configurado (incluindo Jess com login preservado)
+        // Fluxo C: Login normal de perfil já configurado (incluindo Jess com login preservado e contas 6–10)
         const ok = await verifyProfilePassword(prof.id, user, pass);
         if (ok) {
           failedLoginAttempts = 0;
