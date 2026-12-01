@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meu-dinheiro-v3-cache-12';
+const CACHE_NAME = 'meu-dinheiro-v3-cache-13';
 const CORE_ASSETS = [
   './',
   './index.html',

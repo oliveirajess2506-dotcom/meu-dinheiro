@@ -4407,6 +4407,20 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     return match ? match.color : '#C4687F';
   }
 
+  function normalizeTextForMatch(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function isPaidStatus(status) {
+    const s = normalizeTextForMatch(status);
+    return s === 'paid' || s === 'pago' || s === 'paga' || s === 'recebido' || s === 'recebida' || s === 'quitado' || s === 'quitada';
+  }
+
   function getVirtualRecurringTransactions(ym) {
     const virtuals = [];
     const prevYm = addMonthsToDate(`${ym}-01`, -1).slice(0, 7);
@@ -4416,6 +4430,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
       if (rule.paused) return;
       const card = rule.paymentMethod === 'Cartão de crédito' ? state.cards.find((c) => c.id === rule.cardId) : null;
       const candidateSourceMonths = card ? [prev2Ym, prevYm, ym] : [ym];
+      const ruleDescNorm = normalizeTextForMatch(rule.description);
 
       candidateSourceMonths.forEach((srcYm) => {
         if (Array.isArray(rule.skippedMonths) && rule.skippedMonths.includes(srcYm)) return;
@@ -4426,13 +4441,22 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
         const invMonth = card ? getInvoiceMonthForPurchase(dateStr, card) : '';
         if (card && invMonth !== ym) return;
 
-        const exists = state.transactions.some(
-          (t) => t.recurringRuleId === rule.id && (
-            t.recurringSourceMonth === srcYm ||
-            (!t.recurringSourceMonth && t.date.startsWith(srcYm)) ||
-            (card && t.invoiceMonth === ym)
-          )
-        );
+        const exists = state.transactions.some((t) => {
+          if (t.recurringRuleId === rule.id) {
+            return (
+              t.recurringSourceMonth === srcYm ||
+              (!t.recurringSourceMonth && t.date.startsWith(srcYm)) ||
+              (card && t.invoiceMonth === ym)
+            );
+          }
+          // Evita duplicar recorrência virtual pendente quando a mesma conta já foi lançada/paga manualmente no mês
+          if (t.kind !== 'expense' || t.type === 'card_payment') return false;
+          if (!ruleDescNorm || normalizeTextForMatch(t.description) !== ruleDescNorm) return false;
+          if (card) {
+            return t.paymentMethod === 'Cartão de crédito' && t.cardId === card.id && t.invoiceMonth === ym;
+          }
+          return t.paymentMethod !== 'Cartão de crédito' && t.date.startsWith(srcYm);
+        });
         if (exists) return;
 
         const alreadyQueued = virtuals.some(
@@ -4464,11 +4488,12 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     state.transactions
       .filter((t) => t.kind === 'income' && t.isRecurring && t.date.slice(0, 7) < ym)
       .forEach((inc) => {
-        const key = `${inc.description}__${inc.incomeType}`;
+        const incDescNorm = normalizeTextForMatch(inc.description);
+        const key = `${incDescNorm}__${inc.incomeType}`;
         if (seen.has(key)) return;
         seen.add(key);
         const exists = state.transactions.some(
-          (t) => t.kind === 'income' && t.description === inc.description && t.date.startsWith(ym)
+          (t) => t.kind === 'income' && normalizeTextForMatch(t.description) === incDescNorm && t.date.startsWith(ym)
         );
         if (!exists) {
           const origDay = Number(inc.date.slice(8, 10)) || 5;
@@ -4511,11 +4536,15 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
       const effDate = t.kind === 'income' ? (t.effectiveDate || t.date) : t.date;
       if (limitDateStr && effDate > limitDateStr) return;
 
-      if (t.kind === 'income' && t.status === 'paid') {
+      if (t.kind === 'income' && isPaidStatus(t.status)) {
         bankBalance += Number(t.amount);
-      } else if (t.kind === 'expense' && t.status === 'paid' && t.paymentMethod !== 'Cartão de crédito') {
-        // Inclui card_payment (quitação de fatura sai do saldo bancário)
-        bankBalance -= Number(t.amount);
+      } else if (t.kind === 'expense' && t.paymentMethod !== 'Cartão de crédito') {
+        if (isPaidStatus(t.status)) {
+          // Inclui card_payment (quitação de fatura sai do saldo bancário)
+          bankBalance -= Number(t.amount);
+        } else if (Number(t.paidAmount) > 0) {
+          bankBalance -= Math.min(Number(t.amount), roundMoney(t.paidAmount));
+        }
       }
     });
 
@@ -4525,7 +4554,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
           if (inst.historical) return; // Parcelas já pagas antes de começar o app não descontam do saldo atual
           const paidDate = inst.paidDate || inst.dueDate;
           if (limitDateStr && paidDate > limitDateStr) return;
-          if (inst.status === 'paid') bankBalance -= Number(inst.amount);
+          if (isPaidStatus(inst.status)) bankBalance -= Number(inst.amount);
         });
       }
     });
@@ -4666,6 +4695,9 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
 
     const cardInvoices = state.cards.filter(isCreditCard).map((card) => {
       const items = [];
+      let historicalInstTotal = 0;
+      let individuallyPaidInstTotal = 0;
+
       allCardTxs.forEach((t) => {
         if (t.cardId === card.id && t.invoiceMonth === ym) {
           items.push({ id: t.id, desc: t.description, date: t.date, amount: roundMoney(t.amount), category: t.category });
@@ -4676,22 +4708,36 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
         if (plan.cardId !== card.id) return;
         plan.installments.forEach((inst) => {
           if (getInstallmentInvoiceMonth(plan, inst) === ym) {
+            const instAmt = roundMoney(inst.amount);
             items.push({
               id: `${plan.id}_${inst.number}`,
               desc: `${plan.description} (${inst.number}/${plan.installmentsCount})`,
               date: inst.dueDate,
-              amount: roundMoney(inst.amount),
-              category: plan.category || 'Compras'
+              amount: instAmt,
+              category: plan.category || 'Compras',
+              status: isPaidStatus(inst.status) ? 'paid' : 'pending',
+              historical: Boolean(inst.historical)
             });
+            if (isPaidStatus(inst.status)) {
+              individuallyPaidInstTotal = roundMoney(individuallyPaidInstTotal + instAmt);
+              if (inst.historical) {
+                historicalInstTotal = roundMoney(historicalInstTotal + instAmt);
+              }
+            }
           }
         });
       });
 
       const total = roundMoney(items.reduce((acc, i) => acc + i.amount, 0));
       const paidAmount = getInvoicePaidAmount(card.id, ym);
-      const remaining = Math.max(0, roundMoney(total - paidAmount));
+      // Considera tanto pagamentos de fatura (card_payment) quanto parcelas do cartão já marcadas como pagas/anteriores
+      const effectivePaidAmount = Math.min(
+        total,
+        roundMoney(Math.max(paidAmount + historicalInstTotal, individuallyPaidInstTotal))
+      );
+      const remaining = Math.max(0, roundMoney(total - effectivePaidAmount));
       const isPaid = total > 0 && remaining <= 0.01;
-      const isPartiallyPaid = paidAmount > 0 && !isPaid && total > 0;
+      const isPartiallyPaid = effectivePaidAmount > 0 && !isPaid && total > 0;
       const closeDateStr = getInvoiceClosingDate(ym, card);
       const dueDateStr = safeDateInMonth(ym, card.dueDay);
       const cycleLabel = getInvoiceCycleLabel(ym, card);
@@ -4699,7 +4745,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
       const availableLimit = calculateCardAvailableLimit(card);
 
       monthInvoicesTotal += total;
-      monthInvoicesPaid += Math.min(total, paidAmount);
+      monthInvoicesPaid += Math.min(Math.max(0, roundMoney(total - historicalInstTotal)), paidAmount);
       if (remaining > 0.01) {
         monthInvoicesUnpaid += remaining;
         pendingCount++;
@@ -4707,7 +4753,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
         paidCount++;
       }
       return {
-        card, items, total, paidAmount, remaining, isPaid, isPartiallyPaid,
+        card, items, total, paidAmount, effectivePaidAmount, remaining, isPaid, isPartiallyPaid,
         isClosed, closeDateStr, dueDateStr, cycleLabel, availableLimit
       };
     });
@@ -5216,26 +5262,85 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
     const start = document.getElementById('calStartDate').value;
     const end = document.getElementById('calEndDate').value;
     const statusFilter = document.getElementById('calStatusFilter').value;
+    const tl = document.getElementById('calendarTimeline');
+
+    if (!start || !end || start > end) {
+      document.getElementById('calReserveTotal').textContent = formatBRL(0);
+      document.getElementById('calIncomeTotal').textContent = formatBRL(0);
+      document.getElementById('calPaidTotal').textContent = formatBRL(0);
+      const endBalEl = document.getElementById('calEndBalance');
+      endBalEl.textContent = formatBRL(0);
+      endBalEl.className = 'mini-kpi-val money text-primary';
+      document.getElementById('calStartBalanceHint').textContent = 'Selecione um intervalo válido';
+      tl.innerHTML = '<div class="empty-state">A data inicial precisa ser anterior ou igual à data final.</div>';
+      return;
+    }
 
     const events = [];
     const months = getMonthsBetween(start.slice(0, 7), end.slice(0, 7));
 
-    // Transações reais (exclui compras individuais de cartão e card_payment, pois faturas entram pelo vencimento)
+    // 1. Transações reais (exclui compras individuais no crédito; inclui card_payment na data efetiva do pagamento)
     state.transactions.forEach((t) => {
-      if (t.paymentMethod === 'Cartão de crédito' || t.type === 'card_payment') return;
-      if (t.date >= start && t.date <= end) {
-        events.push({
-          date: t.date,
-          kind: t.kind,
-          title: t.description,
-          subtitle: `${t.category} • ${t.paymentMethod}`,
-          amount: roundMoney(t.amount),
-          status: t.status
-        });
+      if (t.paymentMethod === 'Cartão de crédito') return;
+
+      if (t.type === 'card_payment') {
+        if (!isPaidStatus(t.status)) return;
+        const payDate = t.date;
+        if (payDate >= start && payDate <= end) {
+          events.push({
+            date: payDate,
+            kind: 'expense',
+            title: t.description || 'Pagamento de Fatura',
+            subtitle: `Pagamento de fatura • ${t.paymentMethod || 'Pix'}`,
+            amount: roundMoney(t.amount),
+            status: 'paid'
+          });
+        }
+        return;
       }
+
+      const paid = isPaidStatus(t.status);
+      const evDate = (t.kind === 'income' && paid && t.effectiveDate) ? t.effectiveDate : t.date;
+      if (!evDate || evDate < start || evDate > end) return;
+
+      const totalAmt = roundMoney(t.amount);
+      if (t.kind === 'expense' && !paid && Number(t.paidAmount) > 0) {
+        const paidPart = Math.min(totalAmt, roundMoney(t.paidAmount));
+        const pendingPart = Math.max(0, roundMoney(totalAmt - paidPart));
+        if (paidPart > 0.01) {
+          events.push({
+            date: evDate,
+            kind: 'expense',
+            title: `${t.description} (Pago parcialmente)`,
+            subtitle: `${t.category} • ${t.paymentMethod}`,
+            amount: paidPart,
+            status: 'paid'
+          });
+        }
+        if (pendingPart > 0.01) {
+          events.push({
+            date: evDate,
+            kind: 'expense',
+            title: `${t.description} (Restante)`,
+            subtitle: `${t.category} • ${t.paymentMethod} • Já pago ${formatBRL(paidPart)} de ${formatBRL(totalAmt)}`,
+            amount: pendingPart,
+            status: 'pending'
+          });
+        }
+        return;
+      }
+
+      events.push({
+        date: evDate,
+        kind: t.kind,
+        title: t.description,
+        subtitle: `${t.category} • ${t.paymentMethod}`,
+        amount: totalAmt,
+        status: paid ? 'paid' : 'pending'
+      });
     });
 
-    // Recorrentes virtuais de meses futuros no intervalo
+    // 2. Recorrentes virtuais no intervalo (somente o que ainda não foi lançado/pago no mês)
     months.forEach((ym) => {
       getVirtualRecurringTransactions(ym).forEach((v) => {
         if (v.paymentMethod === 'Cartão de crédito') return;
@@ -5246,50 +5351,64 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
             title: `${v.description} (Previsto)`,
             subtitle: `${v.category} • ${v.paymentMethod}`,
             amount: roundMoney(v.amount),
-            status: v.status
+            status: isPaidStatus(v.status) ? 'paid' : 'pending'
           });
         }
       });
     });
 
-    // Parcelas fora de cartão
+    // 3. Parcelas fora de cartão (ignora históricas; pagas usam data de pagamento para alinhar com o saldo inicial)
     state.installmentPlans.forEach((plan) => {
       if (plan.cardId) return;
       plan.installments.forEach((inst) => {
-        if (inst.dueDate >= start && inst.dueDate <= end) {
+        if (inst.historical) return;
+        const instPaid = isPaidStatus(inst.status);
+        const evDate = instPaid ? (inst.paidDate || inst.dueDate) : inst.dueDate;
+        if (evDate && evDate >= start && evDate <= end) {
           events.push({
-            date: inst.dueDate,
+            date: evDate,
             kind: 'expense',
             title: `${plan.description} (${inst.number}/${plan.installmentsCount})`,
             subtitle: `${plan.storeOrCard} • ${plan.category || 'Compras'}`,
             amount: roundMoney(inst.amount),
-            status: inst.status
+            status: instPaid ? 'paid' : 'pending'
           });
         }
       });
     });
 
-    // Faturas de cartão de TODOS os meses no intervalo
+    // 4. Faturas de cartão no intervalo: entra APENAS o saldo ainda pendente (remaining > 0)
+    // Valores já pagos da fatura entram exclusivamente via card_payment na data real do pagamento
+    // (ou já estão refletidos no saldo inicial se pagos antes da data inicial).
     months.forEach((ym) => {
       const summary = calculateFinancialSummary(ym, { materializeRecurring: false });
       summary.cardInvoices.forEach((inv) => {
-        if (inv.total <= 0) return;
+        if (inv.remaining <= 0.01) return;
         if (inv.dueDateStr >= start && inv.dueDateStr <= end) {
+          const alreadyPaid = roundMoney(inv.effectivePaidAmount ?? inv.paidAmount ?? 0);
           events.push({
             date: inv.dueDateStr,
             kind: 'expense',
-            title: `Fatura Cartão ${inv.card.name}`,
-            subtitle: `${inv.items.length} lançamento(s) na fatura ${ym}`,
-            amount: inv.total,
-            status: inv.isPaid ? 'paid' : 'pending'
+            title: inv.isPartiallyPaid
+              ? `Fatura Cartão ${inv.card.name} (Restante)`
+              : `Fatura Cartão ${inv.card.name}`,
+            subtitle: inv.isPartiallyPaid
+              ? `${inv.items.length} lançamento(s) • Já pago ${formatBRL(alreadyPaid)} de ${formatBRL(inv.total)}`
+              : `${inv.items.length} lançamento(s) na fatura ${ym}`,
+            amount: roundMoney(inv.remaining),
+            status: 'pending'
           });
         }
       });
     });
 
-    events.sort((a, b) => a.date.localeCompare(b.date) || (a.kind === 'income' ? -1 : 1));
+    events.sort((a, b) =>
+      a.date.localeCompare(b.date) ||
+      (a.kind === 'income' ? -1 : 1) ||
+      (a.status === 'paid' ? -1 : 1)
+    );
 
-    // FIX: calcula o saldo acumulado em TODOS os eventos ANTES de aplicar statusFilter!
+    // Calcula todos os indicadores e saldo acumulado cronológico ANTES de aplicar o filtro visual
     const dayBeforeStart = addDaysToDate(start, -1);
     const startBalance = getBankBalanceUpTo(dayBeforeStart);
     let runningBalance = startBalance;
@@ -5300,27 +5419,39 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
 
     events.forEach((ev) => {
       if (ev.kind === 'income') {
-        incomePeriod += ev.amount;
+        incomePeriod = roundMoney(incomePeriod + ev.amount);
         runningBalance = roundMoney(runningBalance + ev.amount);
       } else {
-        if (ev.status === 'pending') reservePending += ev.amount;
-        else paidPeriod += ev.amount;
+        if (ev.status === 'pending') {
+          reservePending = roundMoney(reservePending + ev.amount);
+        } else {
+          paidPeriod = roundMoney(paidPeriod + ev.amount);
+        }
         runningBalance = roundMoney(runningBalance - ev.amount);
       }
       ev.projectedAfter = runningBalance;
     });
 
-    const filteredEvents = statusFilter === 'all' ? events : events.filter((e) => e.status === statusFilter);
+    const finalProjectedBalance = roundMoney(startBalance + incomePeriod - paidPeriod - reservePending);
+
+    const filteredEvents = statusFilter === 'all'
+      ? events
+      : events.filter((e) => e.status === statusFilter);
 
     document.getElementById('calReserveTotal').textContent = formatBRL(reservePending);
     document.getElementById('calIncomeTotal').textContent = formatBRL(incomePeriod);
     document.getElementById('calPaidTotal').textContent = formatBRL(paidPeriod);
     const endBalEl = document.getElementById('calEndBalance');
-    endBalEl.textContent = formatBRL(runningBalance);
-    endBalEl.className = `mini-kpi-val money ${runningBalance < 0 ? 'text-danger' : 'text-primary'}`;
+    endBalEl.textContent = formatBRL(finalProjectedBalance);
+    endBalEl.className = `mini-kpi-val money ${finalProjectedBalance < 0 ? 'text-danger' : 'text-primary'}`;
     document.getElementById('calStartBalanceHint').textContent = `Saldo base até ${formatDateBR(dayBeforeStart)}: ${formatBRL(startBalance)}`;
 
-    const tl = document.getElementById('calendarTimeline');
+    const emptyMsg = statusFilter === 'pending'
+      ? 'Nenhuma despesa pendente ou receita prevista neste período.'
+      : (statusFilter === 'paid'
+        ? 'Nenhum lançamento pago ou recebido neste período.'
+        : 'Nenhum compromisso ou receita neste período.');
+
     tl.innerHTML = filteredEvents.length
       ? filteredEvents.map((ev) => `
           <div class="row-item">
@@ -5346,7 +5477,7 @@ grant select, insert, delete on public.meu_dinheiro_notification_log to authenti
             </div>
           </div>
         `).join('')
-      : '<div class="empty-state">Nenhum compromisso ou receita neste período.</div>';
+      : `<div class="empty-state">${emptyMsg}</div>`;
   }
 
   // =========================================================================
